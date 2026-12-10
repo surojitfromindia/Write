@@ -8,7 +8,7 @@ import { canLock, selectionLocked } from '../lib/lock';
 import { openFolderSearch } from './FolderSearch';
 import { openSnippets } from './Snippets';
 import { openTemplates } from './Templates';
-import { store } from '../lib/state';
+import { LOOK_LABEL, store } from '../lib/state';
 import { modal } from './Dialog';
 import { openHistory } from './History';
 import { notes } from '../lib/notes';
@@ -125,7 +125,7 @@ function commands(app: WriteApp): Cmd[] {
     { label: s.focus ? 'Exit focus mode' : 'Focus mode', keys: 'F11', icon: 'maximize', run: () => app.toggleFocus() },
     ...(['light', 'paper', 'dark', 'ink'] as const)
       .filter((t) => t !== s.look)
-      .map((t) => ({ label: `Switch to ${t} theme`, icon: LOOK_ICON[t] as IconName, run: () => app.setTheme(t) })),
+      .map((t) => ({ label: `Switch to ${LOOK_LABEL[t]} theme`, icon: LOOK_ICON[t] as IconName, run: () => app.setTheme(t) })),
     { label: 'Zoom in', keys: 'Ctrl+=', icon: 'plus', run: () => app.zoomBy(10) },
     { label: 'Zoom out', keys: 'Ctrl+-', icon: 'minus', run: () => app.zoomBy(-10) },
     { label: 'Reset zoom', keys: 'Ctrl+0', icon: 'search', run: () => app.setZoom(100) },

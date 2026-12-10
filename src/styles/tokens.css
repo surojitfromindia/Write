@@ -1,59 +1,100 @@
-/* Design tokens — copied verbatim from the design reference (Main.dc.html). */
-/* Four looks: Light (cool, clean), Paper (warm stone, book), Dark (blue-charcoal), Ink (green slate, night book).
-   Paper and Ink are inverses: Paper's ink is Ink's page, and Ink's text is Paper's page. Ink also carries the
-   .dark class so the dark-only rules (callouts, repeated words) apply; .theme-ink only retunes its palette. */
+/* ─────────────────────────────────────────────────────────────────────────────
+   Quiet — the Write design system (see design/QUIET.md).
+
+   Principles
+   1. Content first: the chrome takes the page's own colour and stays out of the way.
+   2. Tone, not lines: areas are told apart by spacing and soft tonal steps, not hairlines.
+   3. Soft geometry: everything interactive is rounded on one radius scale.
+   4. One accent, used sparingly: it marks "where you are" and the one primary action.
+   5. Calm while typing: floating controls fade while you write and return when you reach for them.
+
+   Four looks, each with its own character. Internal keys stay stable (light, paper, dark, ink)
+   so saved settings and the native window border keep working; the names people see are
+   Cloud, Sand, Graphite and Midnight. Graphite and Midnight carry .dark for dark-only rules.
+   Text pairings: --ink ≥ 12:1, --ink2 ≥ 4.8:1 on --page in every look. --ink3 is decorative only.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── Scale: radius, space, motion, elevation (shared by every look) ── */
+.ed{
+  --r-xs:0.25rem;   /*  4px: chips, kbd, inline code */
+  --r-sm:0.4375rem; /*  7px: menu rows, icon buttons */
+  --r-md:0.625rem;  /* 10px: fields, buttons, cards */
+  --r-lg:0.875rem;  /* 14px: popovers, the dock */
+  --r-xl:1.125rem;  /* 18px: dialogs */
+  --r-pill:62.5rem;
+  --sp-1:0.25rem;--sp-2:0.5rem;--sp-3:0.75rem;--sp-4:1rem;--sp-5:1.5rem;--sp-6:2rem;
+  --dur:160ms;--dur-slow:280ms;--ease:cubic-bezier(.2,.7,.2,1);
+}
+
+/* ── Cloud (light): neutral paper-white, near-black ink ── */
 .ed{--hl-kw:#8b2fb5;--hl-str:#1a7f37;--hl-com:#5d6480;--hl-num:#a64d00;--hl-fn:#0550ae;--hl-attr:#953800;--hl-bi:#0e6e74;
- --page:#f4f6fa;--surface:#ffffff;--subtle:#fafbfd;--ink:#2b3558;--ink2:#596280;--line:#e3e7ef;--line2:#c5cbd8;--muted:#eef0f5;--close:#c42b1c;
- --shadow-card:0 0.0625rem 0.25rem rgba(16,24,40,.08);--shadow-raised:0 0.375rem 1.5rem rgba(16,24,40,.12);
- --mark:#fff1b8;--scrim:rgba(16,24,40,.24);--paper:var(--surface);--on-brand:#ffffff;color-scheme:light}
-.ed.dark{--hl-kw:#d2a8ff;--hl-str:#7ee787;--hl-com:#9aa1b5;--hl-num:#ffa657;--hl-fn:#79c0ff;--hl-attr:#ffa198;--hl-bi:#56d4dd;
- --page:#0f1117;--surface:#171a22;--subtle:#1e222c;--ink:#eceef5;--ink2:#9aa1b5;--line:#262a35;--line2:#363b4a;--muted:#1e222c;
- --shadow-card:0 0.0625rem 0.25rem rgba(0,0,0,.5);--shadow-raised:0 0.375rem 1.5rem rgba(0,0,0,.6);
- --mark:#4a3d0a;--scrim:rgba(0,0,0,.5);color-scheme:dark}
-/* Paper: ivory stone, a sheet barely brighter than the desk, green-slate ink.
-   Text pairings pass 4.5:1 (ink 13:1, ink2 5.2:1). */
-.ed.theme-paper{--hl-kw:#862e70;--hl-str:#3b6a1d;--hl-com:#5f6a65;--hl-num:#954700;--hl-fn:#1f4f8a;--hl-attr:#8b3d12;--hl-bi:#1b6360;
- --page:#ebe9e2;--surface:#f5f3ed;--subtle:#f0eee7;--ink:#232b29;--ink2:#5f6a65;--line:#dedbd2;--line2:#c3c0b5;--muted:#e8e6de;
- --shadow-card:0 0.0625rem 0.1875rem rgba(35,43,41,.08),0 0.5rem 1.5rem rgba(35,43,41,.05);--shadow-raised:0 0.375rem 1.5rem rgba(35,43,41,.14);
- --mark:#ebe0a6;--scrim:rgba(35,43,41,.28);color-scheme:light}
-/* Ink: green slate, soft off-white text (ink 11:1, ink2 5.9:1). */
-.ed.theme-ink{--hl-kw:#d2a8ff;--hl-str:#8fd69c;--hl-com:#97a39d;--hl-num:#f0a46a;--hl-fn:#8cc4f0;--hl-attr:#f0a79b;--hl-bi:#6fd0d0;
- --page:#171d1c;--surface:#202827;--subtle:#283231;--ink:#d9ddd6;--ink2:#97a39d;--line:#2c3635;--line2:#3d4948;--muted:#283231;
- --shadow-card:0 0.0625rem 0.25rem rgba(0,0,0,.5);--shadow-raised:0 0.375rem 1.5rem rgba(0,0,0,.6);
- --mark:#47482a;--scrim:rgba(0,0,0,.5);color-scheme:dark}
+ --page:#fafaf8;--surface:#ffffff;--raised:#ffffff;--subtle:#f4f4f1;--muted:#efefeb;
+ --ink:#1c1c1a;--ink2:#67675f;--ink3:#a3a39b;--line:#ebebe6;--line2:#d9d9d2;--close:#d4372b;
+ --shadow-card:0 1px 2px rgba(20,20,15,.05);
+ --shadow-raised:0 0 0 1px rgba(20,20,15,.06),0 8px 28px -6px rgba(20,20,15,.14),0 2px 6px rgba(20,20,15,.05);
+ --shadow-float:0 0 0 1px rgba(20,20,15,.06),0 12px 32px -10px rgba(20,20,15,.22),0 2px 8px rgba(20,20,15,.06);
+ --mark:#fbecb0;--scrim:rgba(24,24,20,.18);--paper:var(--page);--on-brand:#ffffff;color-scheme:light}
 
-/* Accent (user-selectable in Settings; default "ink" = the look's own ink colour).
-   Each accent keeps its hue in every look and is only retuned for contrast: --brand fill, --brand-text on the surface, --brand-tint wash, --on-brand text on a fill. */
-.b-ink{--brand:#2b3558;--brand-hover:#1f2742;--brand-text:#2b3558;--brand-tint:#eceef5}
-.dark.b-ink{--brand:#eceef5;--brand-hover:#ffffff;--brand-text:#eceef5;--brand-tint:#232733;--on-brand:#0f1117}
-.theme-paper.b-ink{--brand:#2a3532;--brand-hover:#1c2523;--brand-text:#2a3532;--brand-tint:#e4e8e3;--on-brand:#f5f3ed}
-.theme-ink.b-ink{--brand:#d9ddd6;--brand-hover:#ffffff;--brand-text:#d9ddd6;--brand-tint:#2b3735;--on-brand:#171d1c}
+/* ── Graphite (dark): true neutral charcoal, no blue cast ── */
+.ed.dark{--hl-kw:#d2a8ff;--hl-str:#7ee787;--hl-com:#a0a0a0;--hl-num:#ffa657;--hl-fn:#79c0ff;--hl-attr:#ffa198;--hl-bi:#56d4dd;
+ --page:#161616;--surface:#1e1e1e;--raised:#202020;--subtle:#1b1b1b;--muted:#272727;
+ --ink:#ededeb;--ink2:#9d9d97;--ink3:#5f5f5a;--line:#262626;--line2:#393939;
+ --shadow-card:0 1px 2px rgba(0,0,0,.4);
+ --shadow-raised:0 0 0 1px rgba(255,255,255,.06),0 12px 32px -8px rgba(0,0,0,.7);
+ --shadow-float:0 0 0 1px rgba(255,255,255,.07),0 16px 40px -10px rgba(0,0,0,.75);
+ --mark:#4d3f0c;--scrim:rgba(0,0,0,.5);color-scheme:dark}
 
-.b-main{--brand:#4457e0;--brand-hover:#3646c8;--brand-text:#3646c8;--brand-tint:#eef0ff}
-.dark.b-main{--brand:#6b7cff;--brand-hover:#8290ff;--brand-text:#8c9bff;--brand-tint:#1b2040}
-.theme-paper.b-main{--brand:#42509a;--brand-hover:#374385;--brand-text:#3a4789;--brand-tint:#e5e6ef}
-.theme-ink.b-main{--brand:#8e9be6;--brand-hover:#a1acec;--brand-text:#a5b0ef;--brand-tint:#262c3a;--on-brand:#171d1c}
+/* ── Sand (warm): oat paper, coffee ink. Reads as a book: serif by default. ── */
+.ed.theme-paper{--hl-kw:#862e70;--hl-str:#3b6a1d;--hl-com:#6b6253;--hl-num:#954700;--hl-fn:#1f4f8a;--hl-attr:#8b3d12;--hl-bi:#1b6360;
+ --page:#f4efe6;--surface:#fbf8f2;--raised:#fdfbf7;--subtle:#efe9de;--muted:#ebe4d7;
+ --ink:#2b261f;--ink2:#6b6253;--ink3:#ada294;--line:#e5ddcf;--line2:#d3c9b7;
+ --shadow-card:0 1px 2px rgba(60,45,20,.06);
+ --shadow-raised:0 0 0 1px rgba(60,45,20,.07),0 8px 28px -6px rgba(60,45,20,.16),0 2px 6px rgba(60,45,20,.05);
+ --shadow-float:0 0 0 1px rgba(60,45,20,.07),0 12px 32px -10px rgba(60,45,20,.24),0 2px 8px rgba(60,45,20,.06);
+ --mark:#f0dc9a;--scrim:rgba(43,38,31,.2);color-scheme:light}
 
-.b-rose{--brand:#d6456f;--brand-hover:#c23a62;--brand-text:#c23a62;--brand-tint:#fdeff3}
-.dark.b-rose{--brand:#e5608a;--brand-hover:#ee77a0;--brand-text:#f08aab;--brand-tint:#3a1a28}
-.theme-paper.b-rose{--brand:#b5405a;--brand-hover:#a33650;--brand-text:#a33650;--brand-tint:#f3e3e4}
-.theme-ink.b-rose{--brand:#d4667c;--brand-hover:#dc7a8e;--brand-text:#e08a9a;--brand-tint:#30282b;--on-brand:#171d1c}
+/* ── Midnight (deep blue night). Reads as a book: serif by default. ── */
+.ed.theme-ink{--hl-kw:#c9b0ff;--hl-str:#8fd69c;--hl-com:#8f99b0;--hl-num:#f0a46a;--hl-fn:#8cc4f0;--hl-attr:#f0a79b;--hl-bi:#6fd0d0;
+ --page:#0e1220;--surface:#161b2c;--raised:#181e30;--subtle:#131828;--muted:#1d2337;
+ --ink:#e1e6f2;--ink2:#8f99b0;--ink3:#4d5670;--line:#1e2538;--line2:#2d364f;
+ --shadow-card:0 1px 2px rgba(0,0,0,.4);
+ --shadow-raised:0 0 0 1px rgba(160,180,255,.07),0 12px 32px -8px rgba(0,0,0,.7);
+ --shadow-float:0 0 0 1px rgba(160,180,255,.08),0 16px 40px -10px rgba(0,0,0,.75);
+ --mark:#3d3a1c;--scrim:rgba(4,6,14,.55);color-scheme:dark}
 
-.b-teal{--brand:#0f766e;--brand-hover:#115e59;--brand-text:#0f766e;--brand-tint:#e9f7f5}
-.dark.b-teal{--brand:#14b8a6;--brand-hover:#1fc9b6;--brand-text:#2dd4bf;--brand-tint:#0f2b28;--on-brand:#0f1117}
-.theme-paper.b-teal{--brand:#2c6b66;--brand-hover:#235955;--brand-text:#285f5b;--brand-tint:#e1ebe8}
-.theme-ink.b-teal{--brand:#5eb1a6;--brand-hover:#70bdb3;--brand-text:#7cc7bd;--brand-tint:#203532;--on-brand:#171d1c}
+/* ── Accents ─────────────────────────────────────────────────────────────────
+   Keys stay stable; people see Mono, Blue, Coral, Sage and Violet.
+   --brand fill, --brand-text on the page, --brand-tint wash, --on-brand text on a fill. */
+.b-ink{--brand:#1c1c1a;--brand-hover:#000000;--brand-text:#1c1c1a;--brand-tint:#ebebe6}
+.dark.b-ink{--brand:#ededeb;--brand-hover:#ffffff;--brand-text:#ededeb;--brand-tint:#2a2a2a;--on-brand:#161616}
+.theme-paper.b-ink{--brand:#2b261f;--brand-hover:#1a1712;--brand-text:#2b261f;--brand-tint:#e6dfd1;--on-brand:#fbf8f2}
+.theme-ink.b-ink{--brand:#e1e6f2;--brand-hover:#ffffff;--brand-text:#e1e6f2;--brand-tint:#222a40;--on-brand:#0e1220}
 
-.b-orchid{--brand:#a33fb8;--brand-hover:#8f2fa3;--brand-text:#8f2fa3;--brand-tint:#f9eefc}
-.dark.b-orchid{--brand:#b457cc;--brand-hover:#c36bd9;--brand-text:#d58be8;--brand-tint:#2d1a35}
-.theme-paper.b-orchid{--brand:#8a3f9e;--brand-hover:#78358b;--brand-text:#78358b;--brand-tint:#efe3f0}
-.theme-ink.b-orchid{--brand:#b985cc;--brand-hover:#c597d6;--brand-text:#cba2dc;--brand-tint:#2e2834;--on-brand:#171d1c}
+.b-main{--brand:#2563eb;--brand-hover:#1d4fd8;--brand-text:#1d4fd8;--brand-tint:#e8effd}
+.dark.b-main{--brand:#4f8cff;--brand-hover:#6b9eff;--brand-text:#7aa7ff;--brand-tint:#172338;--on-brand:#0b1220}
+.theme-paper.b-main{--brand:#2f5fc4;--brand-hover:#264fa6;--brand-text:#2a55b0;--brand-tint:#e3e6ee}
+.theme-ink.b-main{--brand:#6c9cff;--brand-hover:#86afff;--brand-text:#8db2ff;--brand-tint:#1a2848;--on-brand:#0e1220}
+
+.b-rose{--brand:#cf4536;--brand-hover:#b93a2d;--brand-text:#b5392c;--brand-tint:#fcebe8}
+.dark.b-rose{--brand:#f06a5b;--brand-hover:#f5806f;--brand-text:#f68b7d;--brand-tint:#3a1f1b;--on-brand:#1a0d0b}
+.theme-paper.b-rose{--brand:#b94636;--brand-hover:#a33c2e;--brand-text:#a33c2e;--brand-tint:#f2e0d8}
+.theme-ink.b-rose{--brand:#f07a6c;--brand-hover:#f48e82;--brand-text:#f59a8f;--brand-tint:#33222a;--on-brand:#0e1220}
+
+.b-teal{--brand:#2f7d5b;--brand-hover:#256a4c;--brand-text:#2a7052;--brand-tint:#e6f2ec}
+.dark.b-teal{--brand:#4fb886;--brand-hover:#63c595;--brand-text:#6fcb9e;--brand-tint:#15291f;--on-brand:#0b1a12}
+.theme-paper.b-teal{--brand:#3b7357;--brand-hover:#305f48;--brand-text:#33664c;--brand-tint:#e2e8dc}
+.theme-ink.b-teal{--brand:#5cc29a;--brand-hover:#72cda9;--brand-text:#7cd2b0;--brand-tint:#16302b;--on-brand:#0e1220}
+
+.b-orchid{--brand:#6d4aff;--brand-hover:#5a37f0;--brand-text:#5b3ae6;--brand-tint:#eeeaff}
+.dark.b-orchid{--brand:#9a85ff;--brand-hover:#ab99ff;--brand-text:#ad9cff;--brand-tint:#241f3d;--on-brand:#120d26}
+.theme-paper.b-orchid{--brand:#6a4fd0;--brand-hover:#5a40b8;--brand-text:#5a40b8;--brand-tint:#e7e1ee}
+.theme-ink.b-orchid{--brand:#a493ff;--brand-hover:#b4a6ff;--brand-text:#b8abff;--brand-tint:#262350;--on-brand:#0e1220}
 
 /* Settings swatches: each accent as the current look draws it (its --brand). */
-.ed{--sw-ink:#2b3558;--sw-main:#4457e0;--sw-rose:#d6456f;--sw-teal:#0f766e;--sw-orchid:#a33fb8}
-.ed.dark{--sw-ink:#eceef5;--sw-main:#6b7cff;--sw-rose:#e5608a;--sw-teal:#14b8a6;--sw-orchid:#b457cc}
-.ed.theme-paper{--sw-ink:#2a3532;--sw-main:#42509a;--sw-rose:#b5405a;--sw-teal:#2c6b66;--sw-orchid:#8a3f9e}
-.ed.theme-ink{--sw-ink:#d9ddd6;--sw-main:#8e9be6;--sw-rose:#d4667c;--sw-teal:#5eb1a6;--sw-orchid:#b985cc}
+.ed{--sw-ink:#1c1c1a;--sw-main:#2563eb;--sw-rose:#cf4536;--sw-teal:#2f7d5b;--sw-orchid:#6d4aff}
+.ed.dark{--sw-ink:#ededeb;--sw-main:#4f8cff;--sw-rose:#f06a5b;--sw-teal:#4fb886;--sw-orchid:#9a85ff}
+.ed.theme-paper{--sw-ink:#2b261f;--sw-main:#2f5fc4;--sw-rose:#b94636;--sw-teal:#3b7357;--sw-orchid:#6a4fd0}
+.ed.theme-ink{--sw-ink:#e1e6f2;--sw-main:#6c9cff;--sw-rose:#f07a6c;--sw-teal:#5cc29a;--sw-orchid:#a493ff}
 
 /* Type stacks */
 .ed{
@@ -69,5 +110,5 @@
   --mono-font:ui-monospace,'SF Mono',Menlo,Monaco,'Cascadia Mono',monospace;
 }
 .ed.serif{--doc-font:var(--serif-font);--head-font:var(--serif-font)}
-/* Paper and Ink read as books: serif unless the document font is set to Sans. */
+/* Sand and Midnight read as books: serif unless the document font is set to Sans. */
 .ed.theme-paper:not(.sans),.ed.theme-ink:not(.sans){--doc-font:var(--serif-font);--head-font:var(--serif-font)}

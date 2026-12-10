@@ -8,20 +8,20 @@ import { openSnippets } from './Snippets';
 
 // Swatch colours come from CSS (--sw-*), so each dot shows the accent as the current look draws it.
 const ACCENTS: { id: Accent; label: string }[] = [
-  { id: 'ink', label: 'Ink' },
-  { id: 'main', label: 'Indigo' },
-  { id: 'rose', label: 'Rose' },
-  { id: 'teal', label: 'Teal' },
-  { id: 'orchid', label: 'Orchid' },
+  { id: 'ink', label: 'Mono' },
+  { id: 'main', label: 'Blue' },
+  { id: 'rose', label: 'Coral' },
+  { id: 'teal', label: 'Sage' },
+  { id: 'orchid', label: 'Violet' },
 ];
 
 // Mini previews of each look: desk, sheet and text colours, mirrored from tokens.css.
 const THEMES: { id: Theme; label: string; icon: IconName }[] = [
   { id: 'system', label: 'System', icon: 'monitor' },
-  { id: 'light', label: 'Light', icon: 'sun' },
-  { id: 'paper', label: 'Paper', icon: 'bookOpen' },
-  { id: 'dark', label: 'Dark', icon: 'moon' },
-  { id: 'ink', label: 'Ink', icon: 'pen' },
+  { id: 'light', label: 'Cloud', icon: 'sun' },
+  { id: 'paper', label: 'Sand', icon: 'bookOpen' },
+  { id: 'dark', label: 'Graphite', icon: 'moon' },
+  { id: 'ink', label: 'Midnight', icon: 'pen' },
 ];
 
 let uid = 0;

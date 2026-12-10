@@ -1,4 +1,5 @@
-// 40px formatting toolbar. Buttons reflect the current selection's marks.
+// The formatting dock: a small floating bar with the everyday controls; the rest
+// sit behind its "+" menu. Buttons reflect the current selection's marks.
 import type { Editor } from '@tiptap/core';
 import type { WriteApp } from '../app';
 import { h, setPressed } from '../lib/dom';
@@ -71,24 +72,6 @@ export function Toolbar(app: WriteApp) {
     openMenu(blockBtn, items, { label: 'Text style', role: 'listbox', minWidth: 240 });
   });
 
-  const sizeLabel = h('span', { class: 'dd-label' }, '16');
-  const sizeBtn = h(
-    'button',
-    { class: 'ib dd size', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': 'Font size', title: 'Font size' },
-    sizeLabel,
-    h('span', { html: svg('chevronDown'), style: 'display:flex' }),
-  );
-  sizeBtn.addEventListener('click', () => {
-    const cur = currentFontSize(ed());
-    const hasSize = !!ed().getAttributes('textStyle').fontSize;
-    const items: MenuItem[] = [
-      { label: 'Default', selected: !hasSize, run: () => app.setFontSize(null) },
-      { sep: true },
-      ...FONT_SIZES.map((px) => ({ label: String(px), selected: hasSize && px === cur, run: () => app.setFontSize(px) })),
-    ];
-    openMenu(sizeBtn, items, { label: 'Font size', role: 'listbox', minWidth: 120 });
-  });
-
   const marks: [HTMLButtonElement, () => boolean][] = [];
   const mark = (icon: IconName, label: string, kbd: string, name: string, run: () => void) => {
     const b = btn(icon, label, kbd, run);
@@ -99,37 +82,72 @@ export function Toolbar(app: WriteApp) {
 
   const share = h(
     'button',
-    { class: 'cta share', type: 'button', title: 'Share', 'aria-label': 'Share', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: svg('share') },
+    { class: 'cta share', type: 'button', title: 'Share and export', 'aria-label': 'Share and export', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: svg('share') },
   );
   share.addEventListener('click', () => shareMenu(app, share));
 
+  // Everything that isn't an everyday control lives behind one "+" menu, so the dock stays small.
+  const plusBtn: HTMLButtonElement = h('button', {
+    class: 'ib plus',
+    type: 'button',
+    'aria-label': 'More formatting and insert',
+    title: 'More formatting and insert',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    html: svg('plus'),
+  });
+  plusBtn.addEventListener('click', () => {
+    const e = ed();
+    const openSizes = () =>
+      setTimeout(() => {
+        const cur = currentFontSize(e);
+        const hasSize = !!e.getAttributes('textStyle').fontSize;
+        openMenu(
+          plusBtn,
+          [
+            { label: 'Default', selected: !hasSize, run: () => app.setFontSize(null) },
+            { sep: true },
+            ...FONT_SIZES.map((px) => ({ label: String(px), selected: hasSize && px === cur, run: () => app.setFontSize(px) })),
+          ],
+          { label: 'Font size', role: 'listbox', minWidth: 120 },
+        );
+      });
+    const items: MenuItem[] = [
+      { head: 'Format' },
+      { label: 'Strikethrough', icon: 'strike', kbd: 'Ctrl+Shift+X', selected: e.isActive('strike'), run: () => e.chain().focus().toggleStrike().run() },
+      { label: 'Highlight', icon: 'highlight', kbd: 'Ctrl+Shift+H', selected: e.isActive('highlight'), run: () => e.chain().focus().toggleHighlight().run() },
+      { label: `Text size · ${currentFontSize(e)}`, icon: 'heading', run: openSizes },
+      { head: 'Blocks' },
+      { label: 'Numbered list', icon: 'listOrdered', kbd: 'Ctrl+Shift+7', selected: e.isActive('orderedList'), run: () => e.chain().focus().toggleOrderedList().run() },
+      { label: 'Quote', icon: 'quote', kbd: 'Ctrl+Shift+B', selected: e.isActive('blockquote'), run: () => e.chain().focus().toggleBlockquote().run() },
+      { label: 'Code block', icon: 'code', kbd: 'Ctrl+Alt+C', selected: e.isActive('codeBlock'), run: () => e.chain().focus().toggleCodeBlock().run() },
+      { head: 'Insert' },
+      { label: 'Image…', icon: 'image', run: () => void app.insertImage() },
+      { label: 'Table', icon: 'table', run: () => app.insertTable() },
+      { sep: true },
+      { label: 'Undo', icon: 'undo', kbd: 'Ctrl+Z', run: () => e.chain().focus().undo().run() },
+      { label: 'Redo', icon: 'redo', kbd: 'Ctrl+Y', run: () => e.chain().focus().redo().run() },
+    ];
+    openMenu(plusBtn, items, { label: 'More formatting and insert', minWidth: 248 });
+  });
+
+  // The dock: a small floating bar with only the everyday controls.
   const el = h(
     'div',
-    { class: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
+    { class: 'toolbar dock', role: 'toolbar', 'aria-label': 'Formatting' },
     outlineBtn,
     sep(),
-    btn('undo', 'Undo', 'Ctrl+Z', () => ed().chain().focus().undo().run()),
-    btn('redo', 'Redo', 'Ctrl+Y', () => ed().chain().focus().redo().run()),
-    sep(),
     blockBtn,
-    sizeBtn,
     sep(),
     mark('bold', 'Bold', 'Ctrl+B', 'bold', () => ed().chain().focus().toggleBold().run()),
     mark('italic', 'Italic', 'Ctrl+I', 'italic', () => ed().chain().focus().toggleItalic().run()),
     mark('underline', 'Underline', 'Ctrl+U', 'underline', () => ed().chain().focus().toggleUnderline().run()),
-    mark('strike', 'Strikethrough', 'Ctrl+Shift+X', 'strike', () => ed().chain().focus().toggleStrike().run()),
-    mark('highlight', 'Highlight', 'Ctrl+Shift+H', 'highlight', () => ed().chain().focus().toggleHighlight().run()),
-    sep(),
     mark('link', 'Insert link', 'Ctrl+K', 'link', () => app.hooks.openLink()),
-    mark('list', 'Bulleted list', 'Ctrl+Shift+8', 'bulletList', () => ed().chain().focus().toggleBulletList().run()),
-    mark('listOrdered', 'Numbered list', 'Ctrl+Shift+7', 'orderedList', () => ed().chain().focus().toggleOrderedList().run()),
-    mark('listChecks', 'Checklist', 'Ctrl+Shift+9', 'taskList', () => ed().chain().focus().toggleTaskList().run()),
     sep(),
-    mark('quote', 'Quote', 'Ctrl+Shift+B', 'blockquote', () => ed().chain().focus().toggleBlockquote().run()),
-    mark('code', 'Code block', 'Ctrl+Alt+C', 'codeBlock', () => ed().chain().focus().toggleCodeBlock().run()),
-    btn('image', 'Insert image', null, () => void app.insertImage()),
-    btn('table', 'Insert table', null, () => app.insertTable()),
-    h('span', { class: 'flex' }),
+    mark('list', 'Bulleted list', 'Ctrl+Shift+8', 'bulletList', () => ed().chain().focus().toggleBulletList().run()),
+    mark('listChecks', 'Checklist', 'Ctrl+Shift+9', 'taskList', () => ed().chain().focus().toggleTaskList().run()),
+    plusBtn,
+    sep(),
     btn('search', 'Find', 'Ctrl+F', () => app.hooks.openFind(false)),
     share,
   );
@@ -145,7 +163,6 @@ export function Toolbar(app: WriteApp) {
     for (const [b, active] of marks) setPressed(b, active());
     const cur = currentBlock(editor);
     blockLabel.textContent = BLOCKS.find((b) => b.kind === cur)!.label;
-    sizeLabel.textContent = String(currentFontSize(editor));
   };
 
   store.on((s, c) => {

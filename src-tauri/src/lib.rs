@@ -20,7 +20,8 @@ pub fn data_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
     dir
 }
 
-/// The theme the window shows: light, paper, dark or ink.
+/// The theme the window shows: light, paper, dark or ink
+/// (shown to people as Cloud, Sand, Graphite and Midnight).
 #[derive(Clone, Copy)]
 enum Look {
     Light,
@@ -39,23 +40,23 @@ impl Look {
             _ => None,
         }
     }
-    /// `--surface`: the colour the window shows before the UI has painted.
+    /// `--page`: the colour the window shows before the UI has painted (Quiet design).
     fn surface(self) -> tauri::window::Color {
         match self {
-            Look::Light => tauri::window::Color(0xff, 0xff, 0xff, 0xff),
-            Look::Paper => tauri::window::Color(0xf5, 0xf3, 0xed, 0xff),
-            Look::Dark => tauri::window::Color(0x17, 0x1a, 0x22, 0xff),
-            Look::Ink => tauri::window::Color(0x20, 0x28, 0x27, 0xff),
+            Look::Light => tauri::window::Color(0xfa, 0xfa, 0xf8, 0xff),
+            Look::Paper => tauri::window::Color(0xf4, 0xef, 0xe6, 0xff),
+            Look::Dark => tauri::window::Color(0x16, 0x16, 0x16, 0xff),
+            Look::Ink => tauri::window::Color(0x0e, 0x12, 0x20, 0xff),
         }
     }
     /// `--line2` as a COLORREF (0x00BBGGRR), for the native window border.
     #[cfg_attr(not(windows), allow(dead_code))]
     fn border(self) -> u32 {
         match self {
-            Look::Light => 0x00d8_cbc5, // #c5cbd8
-            Look::Paper => 0x00b5_c0c3, // #c3c0b5
-            Look::Dark => 0x004a_3b36,  // #363b4a
-            Look::Ink => 0x0048_493d,   // #3d4948
+            Look::Light => 0x00d2_d9d9, // #d9d9d2
+            Look::Paper => 0x00b7_c9d3, // #d3c9b7
+            Look::Dark => 0x0039_3939,  // #393939
+            Look::Ink => 0x004f_362d,   // #2d364f
         }
     }
 }

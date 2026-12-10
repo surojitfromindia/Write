@@ -2,7 +2,7 @@
 
 A calm, minimal rich text editor for Windows, built with Tauri 2 (Rust) and TipTap. It opens and saves Markdown, plain text and HTML. It exports to Word and PDF, and has a focus mode, an outline, autosave and crash recovery.
 
-The UI follows the design reference in [`design/Main.dc.html`](design/Main.dc.html). Static renders of its three states (light, dark and focus mode) are in [`design/reference/`](design/reference/).
+The UI follows **Quiet**, the design system described in [`design/QUIET.md`](design/QUIET.md): one quiet top bar, a floating formatting dock that fades while you type, and four themes (Cloud, Sand, Graphite and Midnight). The earlier design reference is still in [`design/Main.dc.html`](design/Main.dc.html).
 
 ## Prerequisites
 
@@ -46,6 +46,7 @@ The plain executable is at `src-tauri\target\release\write.exe`.
 - **Recent files, "Open with" and single instance:** `.md` files are associated with Write on install. Opening a file while Write is running opens it in the existing window.
 - **Export:** Share → Export as PDF (the Windows print dialog, using "Microsoft Print to PDF"), Export as Word (`.docx`) or Copy as Markdown.
 - **Images:** pasted, dropped or inserted images are saved in an `assets\` folder next to the document. Until a new document is first saved, they stay embedded; they move to `assets\` when you save.
+- **Formatting dock:** the everyday controls float at the bottom of the page (text style, bold, italic, underline, link, lists, find and share). Everything else is under its **+** menu. The dock fades while you type and comes back when you move the pointer.
 - **Editing:** Markdown shortcuts (`#`, `-`, `1.`, `[]`, `>`, ` ``` `), a floating selection menu, links (Ctrl+K), comments, find and replace (Ctrl+F, Ctrl+H) and a command palette (Ctrl+/).
 - **Locked paragraphs:** press Ctrl+Alt+L (or use *Lock paragraph* in the command palette) to lock the paragraph or heading the cursor is in, or every one in the selection. A padlock appears in the right margin. A locked paragraph can't be edited, deleted or merged until you click its padlock or press Ctrl+Alt+L again. Enter at its start or end still adds a new paragraph, and Replace all skips it. In Markdown the lock is saved as a trailing `<!-- locked -->` comment, which other apps don't show.
 - **Folder sidebar** (optional): *Open folder…* (Ctrl+Shift+O, ⋮ menu or the command palette) shows the folder's `.md`, `.txt` and `.html` notes on the left: your **Pinned** notes, then the **Notes** tree, then the folder's **Tags** as chips (pick one to see the notes that use it; `#work` also matches `#work/q3`). Type in *Filter notes* to narrow the list by name (type a `/` to match folders too). Click a note to open it; right-click a note for split view, pin or *Copy link*, or a folder for *New note here*. Arrow keys move through the list, and ← / → fold folders. Click the folder's name for more actions, and drag the sidebar's edge to resize it. Ctrl+Shift+E hides or shows the sidebar, and the folder comes back at the next launch. Without a folder, nothing changes.
@@ -54,7 +55,7 @@ The plain executable is at `src-tauri\target\release\write.exe`.
 - **Pin and favorite:** *Pin to recent* (⋮ menu, ⌄ menu, palette or a sidebar note's right-click menu) keeps a document at the top of the recent lists and the quick switcher, under **Pinned**. Up to 12.
 - **Tags:** `#tag` anywhere in a note (not in code, and not `# Heading`, `C#` or `page#anchor`). Ctrl+click a tag in the editor to list its notes in the sidebar.
 - **View:** collapsible outline (Ctrl+\\), focus mode (F11, Esc to leave), zoom from 50 to 200% (Ctrl+=, Ctrl+-, Ctrl+0 or Ctrl+mouse wheel) and print (Ctrl+Alt+P, paper only).
-- **Settings** (⋮ → Settings or Ctrl+,): theme (System, Light, Paper, Dark or Ink), accent (Ink, Indigo, Rose, Teal or Orchid), document font (Sans or Serif) and autosave. Settings are stored with `tauri-plugin-store`. Paper is a warm, cream-on-tan theme. The theme button in the status bar cycles Light → Paper → Dark.
+- **Settings** (⋮ → Settings or Ctrl+,): theme (System, Cloud, Sand, Graphite or Midnight), accent (Mono, Blue, Coral, Sage or Violet), document font (Sans or Serif) and autosave. Settings are stored with `tauri-plugin-store`. Sand is a warm oat theme and Midnight a deep blue one; both use a serif by default. The theme button in the status bar cycles Cloud → Sand → Graphite → Midnight.
 
 ### Extras (opt-in)
 
@@ -121,7 +122,8 @@ src/                  TypeScript UI (Vite, no framework)
                       Settings, FindBar, CommandPalette, Menu, Dialog
   lib/                state, settings store, Tauri bridge, TipTap extensions,
                       Markdown/HTML/text formats, Word export
-  styles/             design tokens, app chrome, document typography, print
+  styles/             Quiet tokens (tokens.css) and components (quiet.css), app chrome,
+                      document typography, print
 design/               the design reference and its static renders
 ```
 

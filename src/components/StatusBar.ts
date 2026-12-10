@@ -4,7 +4,7 @@ import { debounce, h, setPressed, toast } from '../lib/dom';
 import { analyze, proseOf, type Readability } from '../lib/readability';
 import { keys } from '../lib/platform';
 import { LOOK_ICON, svg } from '../lib/icons';
-import { NEXT_LOOK, store } from '../lib/state';
+import { LOOK_LABEL, NEXT_LOOK, store } from '../lib/state';
 
 const PAGE_PX = 1123; // one A4 page at 96 dpi
 const WPM = 200;
@@ -76,7 +76,7 @@ export function StatusBar(app: WriteApp, meta: HTMLElement) {
     // Page numbers come from the sheet's height; without a sheet they mean nothing.
     page.hidden = full;
     const next = NEXT_LOOK[s.look];
-    const tl = `Switch to ${next} theme`;
+    const tl = `Switch to ${LOOK_LABEL[next]} theme`;
     themeBtn.setAttribute('aria-label', tl);
     themeBtn.title = tl;
     themeBtn.innerHTML = svg(LOOK_ICON[next]);

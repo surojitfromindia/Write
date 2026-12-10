@@ -3,8 +3,10 @@ export type Theme = 'system' | 'light' | 'paper' | 'dark' | 'ink';
 export type Look = 'light' | 'paper' | 'dark' | 'ink';
 /** Order of the status-bar theme toggle. */
 export const NEXT_LOOK: Record<Look, Look> = { light: 'paper', paper: 'dark', dark: 'ink', ink: 'light' };
+/** What people see for each look (the keys stay stable for saved settings). */
+export const LOOK_LABEL: Record<Look, string> = { light: 'Cloud', paper: 'Sand', dark: 'Graphite', ink: 'Midnight' };
 export type Accent = 'ink' | 'main' | 'rose' | 'teal' | 'orchid';
-/** 'auto' = serif in the book looks (Paper, Ink), sans elsewhere. */
+/** 'auto' = serif in the book looks (Sand, Midnight), sans elsewhere. */
 export type DocFont = 'auto' | 'sans' | 'serif';
 export type Format = 'md' | 'txt' | 'html';
 /** 'page' = the A4-like sheet; 'full' = text across the window. */

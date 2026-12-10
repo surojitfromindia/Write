@@ -1,0 +1,247 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Quiet — chrome and components. Loaded after app.css and editor.css; it re-skins
+   their structure with the tokens in tokens.css. See design/QUIET.md.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+body{background:#fafaf8}
+body.dark-boot{background:#161616}
+body.paper-boot{background:#f4efe6}
+body.ink-boot{background:#0e1220}
+
+.ed{border-color:var(--line);font-size:0.875rem;line-height:1.375rem}
+.ed button{transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),opacity var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.ed button:focus-visible,.ed a:focus-visible,.ed input:focus-visible,.ed select:focus-visible,.ed [tabindex]:focus-visible{outline:2px solid var(--brand-text);outline-offset:2px}
+
+/* Quiet labels: sentence case, never shouted. One style for every section label. */
+.ed .overline,.menu .mhead,.dialog legend,.sn-head,.ProseMirror .toc-title,.sb-sec-h .overline,.pomo-phase-btn{
+  text-transform:none;letter-spacing:0;font-weight:600;font-size:0.75rem;color:var(--ink2)}
+
+/* ── Buttons ── */
+.ed .ib{border-radius:var(--r-sm)}
+.ed .ib:hover,.ed .ol:hover{background:var(--muted)}
+.ed .ib.on,.ed .ib[aria-pressed="true"]{background:var(--brand-tint);color:var(--brand-text)}
+.ed .sep{background:var(--line);height:1rem}
+.ed .btn{height:2.125rem;padding:0 0.875rem;border-radius:var(--r-md);font-weight:500}
+.ed .btn.secondary{border:0;background:var(--muted)}
+.ed .btn.secondary:hover{background:var(--line)}
+.ed .cta{background:var(--brand);color:var(--on-brand)}
+.ed kbd{border:0;border-radius:var(--r-xs);background:var(--muted);color:var(--ink2);padding:0.0625rem 0.3125rem;font-size:0.6875rem}
+
+/* ── Title bar: the page's own colour, no logo, no lines ── */
+.titlebar{height:2.75rem;background:var(--page);padding-inline-start:0.625rem;gap:0.125rem}
+.titlebar .logo{display:none}
+.tabs{gap:0.25rem}
+.tab{height:1.875rem;border-radius:var(--r-sm);padding:0 0.25rem 0 0.75rem;color:var(--ink2);font-weight:500;flex-basis:12rem;max-width:13rem;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}
+.tab:hover{background:var(--muted);color:var(--ink)}
+.tab.active{background:var(--raised);color:var(--ink);font-weight:600;box-shadow:var(--shadow-card),0 0 0 1px var(--line)}
+.ed.dark .tab.active{background:var(--muted);box-shadow:none}
+.tab.active.dim{background:var(--muted);box-shadow:none;color:var(--ink2)}
+.tab .x{border-radius:var(--r-xs)}
+.tab .x:hover,.tab.active .x:hover{background:var(--muted);color:var(--ink)}
+.tab.dirty:not(:hover) .x::after{width:0.4375rem;height:0.4375rem;background:var(--brand-text)}
+.titlebar .tb-btn{border-radius:var(--r-sm);color:var(--ink3)}
+.titlebar .tb-btn:hover,.titlebar .tb-btn[aria-expanded=true]{color:var(--ink)}
+.titlebar .save-state{color:var(--ink3);font-size:0.75rem;margin-inline-end:0.25rem}
+.titlebar .save-state svg{width:0.8125rem;height:0.8125rem}
+.titlebar .more{border-radius:var(--r-sm);color:var(--ink2)}
+.titlebar .wc:hover{background:var(--muted)}
+.titlebar .wc.x:hover{background:var(--close);color:#ffffff}
+
+/* ── The dock: formatting floats at the bottom of the writing area ── */
+.ed .body{position:relative}
+.toolbar.dock{
+  position:absolute;left:50%;bottom:1rem;z-index:25;transform:translateX(-50%);
+  box-sizing:border-box;height:auto;max-width:calc(100% - 2rem);
+  display:flex;align-items:center;gap:0.125rem;padding:0.3125rem;
+  background:var(--raised);border:0;border-radius:var(--r-lg);box-shadow:var(--shadow-float);
+  transition:opacity var(--dur-slow) var(--ease),transform var(--dur-slow) var(--ease);
+}
+.toolbar.dock .ib{width:2rem;height:2rem}
+.toolbar.dock .ib svg{width:0.9375rem;height:0.9375rem}
+.toolbar.dock .sep{height:1.125rem;margin:0 0.25rem}
+.toolbar.dock .dd.block{width:auto;min-width:7.25rem;height:2rem;padding:0 0.5rem 0 0.75rem;border-radius:var(--r-sm);font-weight:500}
+.toolbar.dock .dd svg{color:var(--ink3)}
+.toolbar.dock .plus{color:var(--ink2)}
+.toolbar.dock .plus[aria-expanded=true]{background:var(--muted);color:var(--ink)}
+.toolbar.dock .share{width:2rem;height:2rem;margin:0 0 0 0.25rem;border-radius:var(--r-sm)}
+.toolbar.dock .share svg{width:0.9375rem;height:0.9375rem}
+/* Calm while typing: fade and sink a little; back on pointer move or keyboard focus. */
+.ed.typing .toolbar.dock:not(:focus-within){opacity:0;transform:translate(-50%,0.5rem);pointer-events:none}
+.ed.focus .toolbar.dock{display:none}
+/* Room under the last line so the dock never covers it. */
+.doc-area{padding-bottom:6rem}
+.ed.focus .doc-area{padding-bottom:3rem}
+
+/* ── Body ── */
+.ed.focus .body{border-top:0}
+.doc-area,.ed.focus .doc-area,.ed.full-width .doc-area{background:var(--page)}
+
+/* Outline: floats in the left margin, no panel */
+.outline{background:transparent;border:0;width:14rem;padding:1.5rem 0.5rem 1rem 0.75rem}
+.outline .ol-head{padding:0 0.5rem 0.5rem}
+.outline-nav .ol{border-radius:var(--r-sm);color:var(--ink2);font-weight:500}
+.outline-nav .ol:hover{color:var(--ink)}
+.outline-nav .ol.h1.active,.outline-nav .group .ol.active{color:var(--ink);font-weight:600}
+.outline-nav .group{border-color:var(--line)}
+.outline-nav .group .ol.active .tick{background:var(--brand-text);height:2px}
+.outline .hints{border-top:0;opacity:.8}
+.outline .hints span{color:var(--ink3)}
+.backlinks{border-top:0}
+.ed .bl{border-radius:var(--r-sm)}
+
+/* Folder sidebar: a soft tonal column, no edge line */
+.sidebar{background:var(--subtle);border:0}
+.ed.dark .sidebar{background:var(--subtle)}
+.ed .sb-folder,.ed .sb-btn,.ed .sb-row,.ed .sb-fold{border-radius:var(--r-sm)}
+.sb-search{border:0;border-radius:var(--r-md);background:var(--muted);height:2rem}
+.sb-search:focus-within{outline:0;background:var(--raised);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand-text) 45%,transparent)}
+.ed .sb-file.active{background:var(--muted);color:var(--ink);font-weight:600}
+.ed .sb-file.active::after{inset-block:0.4375rem;width:3px;border-radius:var(--r-pill);background:var(--brand-text)}
+.sb-file.active .i,.sb-file.active .pin{color:var(--ink)}
+.ed .sb-chip{border-radius:var(--r-pill);border:0;background:var(--muted)}
+.ed .sb-chip:hover{background:var(--line)}
+.ed .sb-chip.on{background:var(--brand-tint)}
+.sb-kids::before{background:transparent}
+.sb-tree:hover .sb-kids::before{background:var(--line)}
+
+/* ── Status bar: quiet text on the page, fades while typing ── */
+.statusbar{height:1.75rem;background:var(--page);border-top:0;color:var(--ink2);transition:opacity var(--dur-slow) var(--ease)}
+.statusbar .ib,.statusbar .words,.statusbar .score,.statusbar .pomo{border-radius:var(--r-sm)}
+.statusbar .sep{background:var(--line)}
+.ed.typing .statusbar:not(:focus-within){opacity:.35}
+
+/* ── Floating surfaces: menus, popovers, find ── */
+.pop{background:var(--raised);border:0;border-radius:var(--r-lg);box-shadow:var(--shadow-raised)}
+.menu{padding:0.3125rem}
+.menu .mi{border-radius:var(--r-sm);height:2rem;padding:0 0.625rem 0 0.5rem}
+.menu .mi svg{color:var(--ink3)}
+.menu .mi:hover svg{color:var(--ink2)}
+.menu .mi.sel,.menu .mi.sel svg{color:var(--brand-text)}
+.menu .mi .kb{color:var(--ink3)}
+.menu .msep{margin:0.3125rem 0.5rem;background:var(--line)}
+.menu .mhead{padding:0.625rem 0.5rem 0.25rem}
+.menu .mhead:first-child{padding-top:0.375rem}
+.selmenu{padding:0.3125rem;border-radius:var(--r-lg);box-shadow:var(--shadow-float)}
+.selmenu .ib{width:2rem;height:2rem}
+.selmenu .dd{border-radius:var(--r-sm)}
+.inline-form{padding:0.375rem;gap:0.375rem}
+.goal-pop,.pomo-pop,.score-pop{padding:1rem}
+.table-tools{border-radius:var(--r-sm)}
+.toast{border-radius:var(--r-pill);background:var(--ink);color:var(--page);padding:0.5rem 1.125rem;box-shadow:var(--shadow-float);bottom:4.75rem}
+
+/* Fields: a soft well, a glow on focus */
+.field,.findbar .find-field,.fs-query .find-field{border:0;border-radius:var(--r-md);background:var(--muted);height:2.125rem}
+.field:focus,.findbar .find-field:focus-within,.fs-query .find-field:focus-within{outline:0;background:var(--surface);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand-text) 45%,transparent)}
+.findbar{border-radius:var(--r-lg);padding:0.5rem;top:1rem;box-shadow:var(--shadow-float)}
+.findbar .ib{width:2rem;height:2rem}
+
+/* ── Dialogs ── */
+.scrim{background:var(--scrim);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dialog{border-radius:var(--r-xl);box-shadow:var(--shadow-float);padding:1.5rem 1.5rem 1.25rem}
+.dialog h2{font-size:1.0625rem;font-weight:600;letter-spacing:-0.01em}
+.dialog .close{border-radius:var(--r-sm)}
+.palette{border-radius:var(--r-xl);overflow:hidden}
+.palette .field{background:transparent;border-radius:0;height:3rem;font-size:0.9375rem;padding:0 1.125rem;border-bottom:1px solid var(--line)}
+.palette .field:focus{box-shadow:none;background:transparent}
+.palette-list{padding:0.375rem}
+.palette-list li{border-radius:var(--r-sm)}
+.palette-list li svg{color:var(--ink3)}
+.palette-list li[aria-selected="true"]{background:var(--muted)}
+.palette-list li[aria-selected="true"] svg{color:var(--ink)}
+.switcher-hint,.link-hint{border-top-color:var(--line);color:var(--ink3)}
+
+/* Segmented control: a soft track with a raised thumb */
+.seg{border:0;background:var(--muted);border-radius:var(--r-md);padding:0.1875rem;gap:0.125rem}
+.seg label + label .seg-opt{border:0}
+.seg .seg-opt{height:2rem;border-radius:var(--r-sm);color:var(--ink2);font-weight:500}
+.seg .seg-opt:hover{background:transparent;color:var(--ink)}
+.seg input:checked + .seg-opt{background:var(--raised);color:var(--ink);box-shadow:var(--shadow-card),0 0 0 1px var(--line)}
+.ed.dark .seg input:checked + .seg-opt{background:var(--line2);box-shadow:none}
+
+/* Switch: a pill with a round knob */
+.toggle input{width:2.125rem;height:1.25rem;border:0;border-radius:var(--r-pill);background:var(--line2)}
+.toggle input::after{top:0.1875rem;left:0.1875rem;width:0.875rem;height:0.875rem;border-radius:50%;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform var(--dur) var(--ease)}
+.toggle input:checked{background:var(--brand)}
+.toggle input:checked::after{transform:translateX(0.875rem);background:var(--on-brand)}
+.toggle input.goal-field{border-radius:var(--r-md);background:var(--muted);border:0}
+
+/* Settings */
+.settings-tabs{border-bottom:0;gap:0.25rem;margin-top:-0.25rem}
+.settings-tabs [role="tab"]{height:2rem;border-radius:var(--r-pill);padding:0 0.875rem;font-weight:500}
+.settings-tabs [role="tab"]:hover{background:var(--muted)}
+.settings-tabs [role="tab"][aria-selected="true"]{background:var(--muted);color:var(--ink);font-weight:600}
+.settings-tabs [role="tab"][aria-selected="true"]::after{display:none}
+.settings-col + .settings-col{border-inline-start:0}
+.settings-col h3{border-bottom:0;padding-bottom:0;font-size:0.875rem;font-weight:600}
+.swatches .dot{box-shadow:0 0 0 2px var(--raised),0 0 0 3px transparent}
+.swatches input:checked + .dot{box-shadow:0 0 0 2px var(--raised),0 0 0 4px var(--brand-text)}
+
+/* Theme picker thumbnails, drawn with each look's own colours */
+.theme-thumb{border:0;border-radius:var(--r-md);box-shadow:0 0 0 1px var(--line2);padding:0.4375rem 0.4375rem 0}
+.tt-sheet{border-radius:0.3125rem 0.3125rem 0 0}
+.tt-line{border-radius:var(--r-pill)}
+.tt-light{background:#efefeb}.tt-light .tt-sheet{background:#fafaf8}.tt-light .tt-line{background:#1c1c1a}
+.tt-paper{background:#ebe4d7}.tt-paper .tt-sheet{background:#f4efe6}.tt-paper .tt-line{background:#2b261f}
+.tt-dark{background:#0f0f0f}.tt-dark .tt-sheet{background:#161616}.tt-dark .tt-line{background:#ededeb}
+.tt-ink{background:#090c16}.tt-ink .tt-sheet{background:#0e1220}.tt-ink .tt-line{background:#e1e6f2}
+.tt-system{background:linear-gradient(135deg,#efefeb 50%,#0f0f0f 50%)}
+.tt-system .tt-sheet{background:linear-gradient(135deg,#fafaf8 50%,#161616 50%)}
+.tt-system .tt-line{background:linear-gradient(90deg,#1c1c1a 50%,#ededeb 50%)}
+.theme-opt:hover .theme-thumb{box-shadow:0 0 0 1px var(--ink3)}
+.theme-opt input:checked ~ .theme-thumb{box-shadow:0 0 0 2px var(--brand-text)}
+.theme-opt input:checked ~ .theme-name{color:var(--ink)}
+/* The thumbnail already shows the look; the name alone fits even the longest (Graphite, Midnight). */
+.theme-name .seg-icon{display:none}
+.theme-name{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* Other dialogs and lists */
+.hist-body{border:0;border-radius:var(--r-md);background:var(--subtle);overflow:hidden}
+.hist-list{border-inline-end:1px solid var(--line)}
+.hist-item{border-radius:var(--r-sm)}
+.tpl{border:0;border-radius:var(--r-md);background:var(--subtle)}
+.tpl:hover,.tpl:focus-visible,.tpl[aria-selected="true"]{background:var(--muted)}
+.fs-hit{border-radius:var(--r-sm)}
+.slash-menu{padding:0.3125rem}
+.slash-list li{border-radius:var(--r-sm)}
+.prompt-preview{border:0;border-radius:var(--r-md)}
+.qs-badge{border:0;border-radius:var(--r-pill);background:var(--muted);padding:0 0.4375rem}
+
+/* Focus-mode section jumper */
+.jumper{border:0;border-radius:var(--r-lg);box-shadow:var(--shadow-float);background:var(--raised);padding:0.3125rem}
+.jumper .cur{border-radius:var(--r-sm)}
+
+/* Split view and source view */
+.ed.split .pane-head{background:var(--page);border-bottom:0;box-shadow:none}
+.ed.split .pane.focused .pane-head{box-shadow:none}
+.ed.split .pane:not(.focused) .doc-area{opacity:.92}
+.divider{background:var(--line)}
+.source-panel{border:0;background:var(--subtle)}
+.source-head{border-bottom:0}
+.source-text{background:var(--subtle)}
+
+/* ── Document content ── */
+.ProseMirror code{border:0;border-radius:var(--r-xs);background:var(--muted);padding:0.0625rem 0.3125rem}
+.ProseMirror pre{border:0;border-radius:var(--r-md);background:var(--subtle);padding:1rem 1.125rem}
+.ProseMirror .code-lang{border-radius:var(--r-xs)}
+.ProseMirror .code-preview{border:0;border-radius:0 0 var(--r-md) var(--r-md);background:var(--subtle)}
+.ProseMirror .code-block:has(.code-preview:not([hidden])) pre{border-radius:var(--r-md) var(--r-md) 0 0}
+.ProseMirror blockquote{border-inline-start:3px solid var(--line2);font-style:normal;padding-inline-start:1.25rem}
+.ProseMirror img{border-radius:var(--r-md)}
+.ProseMirror hr{border-top-color:var(--line2);width:4rem;margin:2.5rem auto}
+.ProseMirror input[type="checkbox"]{border-radius:0.3125rem;border:1.5px solid var(--ink3);background:transparent}
+.ProseMirror input[type="checkbox"]:checked{border-color:var(--brand);background:var(--brand)}
+.ProseMirror input[type="checkbox"]:checked::before{background:var(--on-brand)}
+.ProseMirror .tableWrapper{border-radius:var(--r-md);box-shadow:0 0 0 1px var(--line2)}
+.ProseMirror table{border-style:hidden}
+.ProseMirror th,.ProseMirror td{border-color:var(--line)}
+.ProseMirror .callout{border-inline-start:0;border-radius:var(--r-md);padding:0.75rem 1rem;background:color-mix(in srgb,var(--c) 9%,var(--page))}
+.ProseMirror .toc{border:0;border-radius:var(--r-md)}
+.ProseMirror .tag-chip{border-radius:var(--r-xs)}
+.ProseMirror .find-hit.current{outline:0;box-shadow:0 0 0 1px var(--brand-text);border-radius:2px}
+.ProseMirror p.is-editor-empty:first-child::before,.ProseMirror .is-empty::before{color:var(--ink3);opacity:1}
+
+@media (prefers-reduced-motion: reduce){
+  .toolbar.dock,.statusbar{transition:none}
+  .ed.typing .toolbar.dock:not(:focus-within){transform:translateX(-50%)}
+}
+@media print{.toolbar.dock{display:none !important}}
