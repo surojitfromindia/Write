@@ -3,6 +3,7 @@ import '@fontsource-variable/source-serif-4/opsz-italic.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/editor.css';
+import './styles/dock.css';
 import './styles/print.css';
 
 import { WriteApp } from './app';
@@ -108,7 +109,29 @@ const status = StatusBar(app, meta);
 status.el.querySelector('.sb-right')?.prepend(Pomodoro(app).el);
 const sidebar = Sidebar(app);
 const body = h('div', { class: 'body' }, sidebar.el, outline.el, panes.el);
-root.append(titleBar.el, toolbar.el, body, status.el);
+// The dock floats over the writing area (both panes in split view), not the side panels.
+panes.el.append(toolbar.el);
+root.append(titleBar.el, body, status.el);
+
+// Calm while typing: the dock fades out while you write and comes back
+// as soon as you move the pointer, or when one of its controls has keyboard focus.
+const wake = () => root.classList.remove('typing');
+root.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement | null;
+  if (!t?.closest('.ProseMirror') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.length !== 1 && e.key !== 'Enter' && e.key !== 'Backspace') return;
+  root.classList.add('typing');
+});
+let lastX = -1;
+let lastY = -1;
+window.addEventListener('pointermove', (e) => {
+  // Ignore the synthetic move some webviews send while the text scrolls under a still pointer.
+  if (Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY) < 4) return;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  wake();
+});
+window.addEventListener('blur', wake);
 
 const aids = WritingAids(app);
 const selMenu = SelectionMenu(app);

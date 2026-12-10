@@ -8,6 +8,9 @@ import { dragging, TabStrip } from './TabStrip';
 
 export function Panes(app: WriteApp, titleSlot: HTMLElement, makeEditor: (mount: HTMLElement) => Editor) {
   const el = h('div', { class: 'panes' });
+  // Floating layers placed over the panes (the formatting dock) survive re-layouts.
+  const floating = (x: Element) => x.classList.contains('dock');
+  const floats = () => [...el.children].filter(floating);
   const divider: HTMLElement = h('div', {
     class: 'divider',
     role: 'separator',
@@ -75,9 +78,9 @@ export function Panes(app: WriteApp, titleSlot: HTMLElement, makeEditor: (mount:
       vb.head.append(vb.strip!.el);
       // Only re-insert when the order changes: moving the divider in the DOM
       // drops its pointer capture and would end a drag in progress.
-      const c = el.children;
+      const c = [...el.children].filter((x) => !floating(x));
       if (c.length !== 3 || c[0] !== va.wrap || c[1] !== divider || c[2] !== vb.wrap) {
-        el.replaceChildren(va.wrap, divider, vb.wrap);
+        el.replaceChildren(va.wrap, divider, vb.wrap, ...floats());
       }
       va.wrap.style.flex = `${app.ratio} 1 0`;
       vb.wrap.style.flex = `${100 - app.ratio} 1 0`;
@@ -85,7 +88,8 @@ export function Panes(app: WriteApp, titleSlot: HTMLElement, makeEditor: (mount:
       divider.setAttribute('aria-valuetext', `Left pane ${app.ratio}%`);
     } else {
       titleSlot.append(va.strip!.el);
-      if (el.children.length !== 1 || el.firstElementChild !== va.wrap) el.replaceChildren(va.wrap);
+      const c = [...el.children].filter((x) => !floating(x));
+      if (c.length !== 1 || c[0] !== va.wrap) el.replaceChildren(va.wrap, ...floats());
       va.wrap.style.flex = '';
     }
     app.root.classList.toggle('split', app.split);

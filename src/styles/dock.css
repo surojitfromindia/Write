@@ -1,0 +1,33 @@
+/* The formatting dock: a small floating bar at the bottom of the writing area.
+   Ported from the Quiet redesign; uses this design's tokens, with Quiet's where they exist. */
+.ed .body,.ed .panes{position:relative}
+.toolbar.dock{
+  position:absolute;left:50%;bottom:1rem;z-index:25;transform:translateX(-50%);
+  box-sizing:border-box;height:auto;max-width:calc(100% - 2rem);
+  display:flex;align-items:center;gap:0.125rem;padding:0.3125rem;
+  background:var(--raised,var(--surface));border:1px solid var(--line);border-radius:var(--r-lg,14px);
+  box-shadow:var(--shadow-float,var(--shadow-raised));
+  transition:opacity 280ms cubic-bezier(.2,.7,.2,1),transform 280ms cubic-bezier(.2,.7,.2,1);
+}
+.toolbar.dock .ib{width:2rem;height:2rem;border-radius:var(--r-sm,7px)}
+.toolbar.dock .ib svg{width:0.9375rem;height:0.9375rem}
+.toolbar.dock .sep{height:1.125rem;margin:0 0.25rem}
+.toolbar.dock .dd.block{width:auto;min-width:7.25rem;height:2rem;padding:0 0.5rem 0 0.75rem;border-radius:var(--r-sm,7px);font-weight:500}
+.toolbar.dock .dd svg{color:var(--ink3,var(--ink2))}
+.toolbar.dock .plus{color:var(--ink2)}
+.toolbar.dock .plus[aria-expanded=true]{background:var(--muted);color:var(--ink)}
+.toolbar.dock .share{width:2rem;height:2rem;margin:0 0 0 0.25rem;border-radius:var(--r-sm,7px)}
+.toolbar.dock .share svg{width:0.9375rem;height:0.9375rem}
+/* Calm while typing: fade and sink a little; back on pointer move or keyboard focus. */
+.ed.typing .toolbar.dock:not(:focus-within){opacity:0;transform:translate(-50%,0.5rem);pointer-events:none}
+.ed.focus .toolbar.dock{display:none}
+/* Room under the last line so the dock never covers it. */
+.doc-area{padding-bottom:6rem}
+.ed.focus .doc-area{padding-bottom:3rem}
+.toast{bottom:4.75rem}
+
+@media (prefers-reduced-motion: reduce){
+  .toolbar.dock{transition:none}
+  .ed.typing .toolbar.dock:not(:focus-within){transform:translateX(-50%)}
+}
+@media print{.toolbar.dock{display:none !important}}
