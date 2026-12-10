@@ -108,7 +108,9 @@ const meta = h('span', { class: 'meta' });
 const status = StatusBar(app, meta);
 status.el.querySelector('.sb-right')?.prepend(Pomodoro(app).el);
 const sidebar = Sidebar(app);
-const body = h('div', { class: 'body' }, sidebar.el, outline.el, panes.el, toolbar.el);
+const body = h('div', { class: 'body' }, sidebar.el, outline.el, panes.el);
+// The dock floats over the writing area (both panes in split view), not the side panels.
+panes.el.append(toolbar.el);
 root.append(titleBar.el, body, status.el);
 
 // Calm while typing: the dock and status bar fade out while you write and come back

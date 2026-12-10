@@ -48,7 +48,7 @@ body.ink-boot{background:#0e1220}
 .titlebar .wc.x:hover{background:var(--close);color:#ffffff}
 
 /* ── The dock: formatting floats at the bottom of the writing area ── */
-.ed .body{position:relative}
+.ed .body,.ed .panes{position:relative}
 .toolbar.dock{
   position:absolute;left:50%;bottom:1rem;z-index:25;transform:translateX(-50%);
   box-sizing:border-box;height:auto;max-width:calc(100% - 2rem);
