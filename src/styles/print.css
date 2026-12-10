@@ -1,0 +1,21 @@
+/* Print (Ctrl+P, Export as PDF): the paper only, always in light colours. */
+@media print{
+  @page{margin:18mm 20mm}
+  html,body,#app{height:auto !important;overflow:visible !important;background:#ffffff !important}
+  .ed,.ed.dark,.ed.dark[class],.ed.theme-paper[class],.ed.theme-ink[class]{--brand-text:var(--brand);--page:#ffffff;--surface:#ffffff;--paper:#ffffff;--ink:#2b3558;--ink2:#596280;--line:#e3e7ef;--line2:#c5cbd8;--subtle:#fafbfd;--mark:#fff1b8;--on-brand:#ffffff;
+    --hl-kw:#8b2fb5;--hl-str:#1a7f37;--hl-com:#5d6480;--hl-num:#a64d00;--hl-fn:#0550ae;--hl-attr:#953800;--hl-bi:#0e6e74;
+    height:auto !important;overflow:visible !important;border:0 !important;display:block !important;background:#ffffff !important;color-scheme:light}
+  .titlebar,.toolbar,.outline,.statusbar,.pop,.scrim,.findbar,.toast,.source-panel,.lock-pin{display:none !important}
+  .pane-main{display:block !important}
+  .body{display:block !important;border:0 !important}
+  .doc-area{overflow:visible !important;padding:0 !important;background:#ffffff !important}
+  .paper{max-width:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;zoom:1 !important}
+  .ed.full-width .paper .ProseMirror{max-width:none}
+  .ed.b-ink[class]{--brand:#2b3558;--brand-text:#2b3558;--brand-tint:#eceef5}
+  .ed.theme-paper .paper .ProseMirror p,.ed.theme-ink .paper .ProseMirror p{text-align:start;hyphens:manual}
+  .ProseMirror h1,.ProseMirror h2,.ProseMirror h3{break-after:avoid}
+  .ProseMirror pre,.ProseMirror blockquote,.ProseMirror img,.ProseMirror li,.ProseMirror tr{break-inside:avoid}
+  .ProseMirror .tableWrapper{overflow:visible !important}
+  .ProseMirror .selectedCell::after{display:none}
+  .ProseMirror .find-hit{background:none !important;outline:0 !important}
+}

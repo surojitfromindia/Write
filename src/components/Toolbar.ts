@@ -1,0 +1,157 @@
+// 40px formatting toolbar. Buttons reflect the current selection's marks.
+import type { Editor } from '@tiptap/core';
+import type { WriteApp } from '../app';
+import { h, setPressed } from '../lib/dom';
+import { svg, type IconName } from '../lib/icons';
+import { store } from '../lib/state';
+import { openMenu, type MenuItem } from './Menu';
+import { shareMenu } from './menus';
+
+export const FONT_SIZES = [12, 14, 15, 16, 18, 20, 24, 30, 36];
+
+type BlockKind = 'p' | 'h1' | 'h2' | 'h3' | 'quote' | 'code';
+export const BLOCKS: { kind: BlockKind; label: string; kbd: string; cls: string }[] = [
+  { kind: 'p', label: 'Normal text', kbd: 'Ctrl+Alt+0', cls: 'p' },
+  { kind: 'h1', label: 'Heading 1', kbd: 'Ctrl+Alt+1', cls: 'h1' },
+  { kind: 'h2', label: 'Heading 2', kbd: 'Ctrl+Alt+2', cls: 'h2' },
+  { kind: 'h3', label: 'Heading 3', kbd: 'Ctrl+Alt+3', cls: 'h3' },
+  { kind: 'quote', label: 'Quote', kbd: 'Ctrl+Shift+B', cls: 'quote' },
+  { kind: 'code', label: 'Code', kbd: 'Ctrl+Alt+C', cls: 'code' },
+];
+
+export function currentBlock(editor: Editor): BlockKind {
+  if (editor.isActive('codeBlock')) return 'code';
+  if (editor.isActive('heading', { level: 1 })) return 'h1';
+  if (editor.isActive('heading', { level: 2 })) return 'h2';
+  if (editor.isActive('heading', { level: 3 })) return 'h3';
+  if (editor.isActive('blockquote')) return 'quote';
+  return 'p';
+}
+
+export function currentFontSize(editor: Editor): number {
+  const set = parseFloat(editor.getAttributes('textStyle').fontSize ?? '');
+  if (set) return Math.round(set);
+  const { node } = editor.view.domAtPos(editor.state.selection.from);
+  const el = (node.nodeType === 1 ? node : node.parentElement) as HTMLElement | null;
+  return el ? Math.round(parseFloat(getComputedStyle(el).fontSize) || 16) : 16;
+}
+
+export function Toolbar(app: WriteApp) {
+  const ed = () => app.editor;
+  const btn = (icon: IconName, label: string, kbd: string | null, run: () => void) =>
+    h('button', {
+      class: 'ib',
+      type: 'button',
+      'aria-label': label,
+      title: kbd ? `${label} (${kbd})` : label,
+      html: svg(icon),
+      onclick: run,
+    });
+  const sep = () => h('span', { class: 'sep', 'aria-hidden': 'true' });
+
+  const outlineBtn = btn('panelLeft', 'Show outline', 'Ctrl+\\', () => app.toggleOutline());
+  outlineBtn.setAttribute('aria-pressed', 'true');
+
+  const blockLabel = h('span', { class: 'dd-label' }, 'Normal text');
+  const blockBtn = h(
+    'button',
+    { class: 'ib dd block', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': 'Text style', title: 'Text style' },
+    blockLabel,
+    h('span', { html: svg('chevronDown'), style: 'display:flex' }),
+  );
+  blockBtn.addEventListener('click', () => {
+    const cur = currentBlock(ed());
+    const items: MenuItem[] = BLOCKS.map((b) => ({
+      label: b.label,
+      cls: b.cls,
+      kbd: b.kbd,
+      selected: b.kind === cur,
+      run: () => app.setBlock(b.kind),
+    }));
+    openMenu(blockBtn, items, { label: 'Text style', role: 'listbox', minWidth: 240 });
+  });
+
+  const sizeLabel = h('span', { class: 'dd-label' }, '16');
+  const sizeBtn = h(
+    'button',
+    { class: 'ib dd size', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': 'Font size', title: 'Font size' },
+    sizeLabel,
+    h('span', { html: svg('chevronDown'), style: 'display:flex' }),
+  );
+  sizeBtn.addEventListener('click', () => {
+    const cur = currentFontSize(ed());
+    const hasSize = !!ed().getAttributes('textStyle').fontSize;
+    const items: MenuItem[] = [
+      { label: 'Default', selected: !hasSize, run: () => app.setFontSize(null) },
+      { sep: true },
+      ...FONT_SIZES.map((px) => ({ label: String(px), selected: hasSize && px === cur, run: () => app.setFontSize(px) })),
+    ];
+    openMenu(sizeBtn, items, { label: 'Font size', role: 'listbox', minWidth: 120 });
+  });
+
+  const marks: [HTMLButtonElement, () => boolean][] = [];
+  const mark = (icon: IconName, label: string, kbd: string, name: string, run: () => void) => {
+    const b = btn(icon, label, kbd, run);
+    b.setAttribute('aria-pressed', 'false');
+    marks.push([b, () => ed().isActive(name)]);
+    return b;
+  };
+
+  const share = h(
+    'button',
+    { class: 'cta share', type: 'button', title: 'Share', 'aria-label': 'Share', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: svg('share') },
+  );
+  share.addEventListener('click', () => shareMenu(app, share));
+
+  const el = h(
+    'div',
+    { class: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
+    outlineBtn,
+    sep(),
+    btn('undo', 'Undo', 'Ctrl+Z', () => ed().chain().focus().undo().run()),
+    btn('redo', 'Redo', 'Ctrl+Y', () => ed().chain().focus().redo().run()),
+    sep(),
+    blockBtn,
+    sizeBtn,
+    sep(),
+    mark('bold', 'Bold', 'Ctrl+B', 'bold', () => ed().chain().focus().toggleBold().run()),
+    mark('italic', 'Italic', 'Ctrl+I', 'italic', () => ed().chain().focus().toggleItalic().run()),
+    mark('underline', 'Underline', 'Ctrl+U', 'underline', () => ed().chain().focus().toggleUnderline().run()),
+    mark('strike', 'Strikethrough', 'Ctrl+Shift+X', 'strike', () => ed().chain().focus().toggleStrike().run()),
+    mark('highlight', 'Highlight', 'Ctrl+Shift+H', 'highlight', () => ed().chain().focus().toggleHighlight().run()),
+    sep(),
+    mark('link', 'Insert link', 'Ctrl+K', 'link', () => app.hooks.openLink()),
+    mark('list', 'Bulleted list', 'Ctrl+Shift+8', 'bulletList', () => ed().chain().focus().toggleBulletList().run()),
+    mark('listOrdered', 'Numbered list', 'Ctrl+Shift+7', 'orderedList', () => ed().chain().focus().toggleOrderedList().run()),
+    mark('listChecks', 'Checklist', 'Ctrl+Shift+9', 'taskList', () => ed().chain().focus().toggleTaskList().run()),
+    sep(),
+    mark('quote', 'Quote', 'Ctrl+Shift+B', 'blockquote', () => ed().chain().focus().toggleBlockquote().run()),
+    mark('code', 'Code block', 'Ctrl+Alt+C', 'codeBlock', () => ed().chain().focus().toggleCodeBlock().run()),
+    btn('image', 'Insert image', null, () => void app.insertImage()),
+    btn('table', 'Insert table', null, () => app.insertTable()),
+    h('span', { class: 'flex' }),
+    btn('search', 'Find', 'Ctrl+F', () => app.hooks.openFind(false)),
+    share,
+  );
+
+  // Clicking a toolbar button must not steal the editor's selection.
+  el.addEventListener('mousedown', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (b && !b.hasAttribute('aria-haspopup')) e.preventDefault();
+  });
+
+  const update = () => {
+    const editor = ed();
+    for (const [b, active] of marks) setPressed(b, active());
+    const cur = currentBlock(editor);
+    blockLabel.textContent = BLOCKS.find((b) => b.kind === cur)!.label;
+    sizeLabel.textContent = String(currentFontSize(editor));
+  };
+
+  store.on((s, c) => {
+    if (c.has('outline') || c.has('focus')) setPressed(outlineBtn, s.outline && !s.focus);
+  });
+  setPressed(outlineBtn, store.get().outline);
+
+  return { el, update };
+}

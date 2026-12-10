@@ -1,0 +1,73 @@
+/* Design tokens — copied verbatim from the design reference (Main.dc.html). */
+/* Four looks: Light (cool, clean), Paper (warm stone, book), Dark (blue-charcoal), Ink (green slate, night book).
+   Paper and Ink are inverses: Paper's ink is Ink's page, and Ink's text is Paper's page. Ink also carries the
+   .dark class so the dark-only rules (callouts, repeated words) apply; .theme-ink only retunes its palette. */
+.ed{--hl-kw:#8b2fb5;--hl-str:#1a7f37;--hl-com:#5d6480;--hl-num:#a64d00;--hl-fn:#0550ae;--hl-attr:#953800;--hl-bi:#0e6e74;
+ --page:#f4f6fa;--surface:#ffffff;--subtle:#fafbfd;--ink:#2b3558;--ink2:#596280;--line:#e3e7ef;--line2:#c5cbd8;--muted:#eef0f5;--close:#c42b1c;
+ --shadow-card:0 0.0625rem 0.25rem rgba(16,24,40,.08);--shadow-raised:0 0.375rem 1.5rem rgba(16,24,40,.12);
+ --mark:#fff1b8;--scrim:rgba(16,24,40,.24);--paper:var(--surface);--on-brand:#ffffff;color-scheme:light}
+.ed.dark{--hl-kw:#d2a8ff;--hl-str:#7ee787;--hl-com:#9aa1b5;--hl-num:#ffa657;--hl-fn:#79c0ff;--hl-attr:#ffa198;--hl-bi:#56d4dd;
+ --page:#0f1117;--surface:#171a22;--subtle:#1e222c;--ink:#eceef5;--ink2:#9aa1b5;--line:#262a35;--line2:#363b4a;--muted:#1e222c;
+ --shadow-card:0 0.0625rem 0.25rem rgba(0,0,0,.5);--shadow-raised:0 0.375rem 1.5rem rgba(0,0,0,.6);
+ --mark:#4a3d0a;--scrim:rgba(0,0,0,.5);color-scheme:dark}
+/* Paper: ivory stone, a sheet barely brighter than the desk, green-slate ink.
+   Text pairings pass 4.5:1 (ink 13:1, ink2 5.2:1). */
+.ed.theme-paper{--hl-kw:#862e70;--hl-str:#3b6a1d;--hl-com:#5f6a65;--hl-num:#954700;--hl-fn:#1f4f8a;--hl-attr:#8b3d12;--hl-bi:#1b6360;
+ --page:#ebe9e2;--surface:#f5f3ed;--subtle:#f0eee7;--ink:#232b29;--ink2:#5f6a65;--line:#dedbd2;--line2:#c3c0b5;--muted:#e8e6de;
+ --shadow-card:0 0.0625rem 0.1875rem rgba(35,43,41,.08),0 0.5rem 1.5rem rgba(35,43,41,.05);--shadow-raised:0 0.375rem 1.5rem rgba(35,43,41,.14);
+ --mark:#ebe0a6;--scrim:rgba(35,43,41,.28);color-scheme:light}
+/* Ink: green slate, soft off-white text (ink 11:1, ink2 5.9:1). */
+.ed.theme-ink{--hl-kw:#d2a8ff;--hl-str:#8fd69c;--hl-com:#97a39d;--hl-num:#f0a46a;--hl-fn:#8cc4f0;--hl-attr:#f0a79b;--hl-bi:#6fd0d0;
+ --page:#171d1c;--surface:#202827;--subtle:#283231;--ink:#d9ddd6;--ink2:#97a39d;--line:#2c3635;--line2:#3d4948;--muted:#283231;
+ --shadow-card:0 0.0625rem 0.25rem rgba(0,0,0,.5);--shadow-raised:0 0.375rem 1.5rem rgba(0,0,0,.6);
+ --mark:#47482a;--scrim:rgba(0,0,0,.5);color-scheme:dark}
+
+/* Accent (user-selectable in Settings; default "ink" = the look's own ink colour).
+   Each accent keeps its hue in every look and is only retuned for contrast: --brand fill, --brand-text on the surface, --brand-tint wash, --on-brand text on a fill. */
+.b-ink{--brand:#2b3558;--brand-hover:#1f2742;--brand-text:#2b3558;--brand-tint:#eceef5}
+.dark.b-ink{--brand:#eceef5;--brand-hover:#ffffff;--brand-text:#eceef5;--brand-tint:#232733;--on-brand:#0f1117}
+.theme-paper.b-ink{--brand:#2a3532;--brand-hover:#1c2523;--brand-text:#2a3532;--brand-tint:#e4e8e3;--on-brand:#f5f3ed}
+.theme-ink.b-ink{--brand:#d9ddd6;--brand-hover:#ffffff;--brand-text:#d9ddd6;--brand-tint:#2b3735;--on-brand:#171d1c}
+
+.b-main{--brand:#4457e0;--brand-hover:#3646c8;--brand-text:#3646c8;--brand-tint:#eef0ff}
+.dark.b-main{--brand:#6b7cff;--brand-hover:#8290ff;--brand-text:#8c9bff;--brand-tint:#1b2040}
+.theme-paper.b-main{--brand:#42509a;--brand-hover:#374385;--brand-text:#3a4789;--brand-tint:#e5e6ef}
+.theme-ink.b-main{--brand:#8e9be6;--brand-hover:#a1acec;--brand-text:#a5b0ef;--brand-tint:#262c3a;--on-brand:#171d1c}
+
+.b-rose{--brand:#d6456f;--brand-hover:#c23a62;--brand-text:#c23a62;--brand-tint:#fdeff3}
+.dark.b-rose{--brand:#e5608a;--brand-hover:#ee77a0;--brand-text:#f08aab;--brand-tint:#3a1a28}
+.theme-paper.b-rose{--brand:#b5405a;--brand-hover:#a33650;--brand-text:#a33650;--brand-tint:#f3e3e4}
+.theme-ink.b-rose{--brand:#d4667c;--brand-hover:#dc7a8e;--brand-text:#e08a9a;--brand-tint:#30282b;--on-brand:#171d1c}
+
+.b-teal{--brand:#0f766e;--brand-hover:#115e59;--brand-text:#0f766e;--brand-tint:#e9f7f5}
+.dark.b-teal{--brand:#14b8a6;--brand-hover:#1fc9b6;--brand-text:#2dd4bf;--brand-tint:#0f2b28;--on-brand:#0f1117}
+.theme-paper.b-teal{--brand:#2c6b66;--brand-hover:#235955;--brand-text:#285f5b;--brand-tint:#e1ebe8}
+.theme-ink.b-teal{--brand:#5eb1a6;--brand-hover:#70bdb3;--brand-text:#7cc7bd;--brand-tint:#203532;--on-brand:#171d1c}
+
+.b-orchid{--brand:#a33fb8;--brand-hover:#8f2fa3;--brand-text:#8f2fa3;--brand-tint:#f9eefc}
+.dark.b-orchid{--brand:#b457cc;--brand-hover:#c36bd9;--brand-text:#d58be8;--brand-tint:#2d1a35}
+.theme-paper.b-orchid{--brand:#8a3f9e;--brand-hover:#78358b;--brand-text:#78358b;--brand-tint:#efe3f0}
+.theme-ink.b-orchid{--brand:#b985cc;--brand-hover:#c597d6;--brand-text:#cba2dc;--brand-tint:#2e2834;--on-brand:#171d1c}
+
+/* Settings swatches: each accent as the current look draws it (its --brand). */
+.ed{--sw-ink:#2b3558;--sw-main:#4457e0;--sw-rose:#d6456f;--sw-teal:#0f766e;--sw-orchid:#a33fb8}
+.ed.dark{--sw-ink:#eceef5;--sw-main:#6b7cff;--sw-rose:#e5608a;--sw-teal:#14b8a6;--sw-orchid:#b457cc}
+.ed.theme-paper{--sw-ink:#2a3532;--sw-main:#42509a;--sw-rose:#b5405a;--sw-teal:#2c6b66;--sw-orchid:#8a3f9e}
+.ed.theme-ink{--sw-ink:#d9ddd6;--sw-main:#8e9be6;--sw-rose:#d4667c;--sw-teal:#5eb1a6;--sw-orchid:#b985cc}
+
+/* Type stacks */
+.ed{
+  --ui-font:'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,'Helvetica Neue',Arial,sans-serif;
+  --serif-font:'Source Serif 4 Variable','Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono-font:'Cascadia Mono','Cascadia Code',Consolas,'Courier New',monospace;
+  --doc-font:var(--ui-font);
+  --head-font:'Circular Std','Segoe UI Variable Display','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;
+}
+.ed.mac{
+  --ui-font:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',system-ui,sans-serif;
+  --head-font:'Circular Std',-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif;
+  --mono-font:ui-monospace,'SF Mono',Menlo,Monaco,'Cascadia Mono',monospace;
+}
+.ed.serif{--doc-font:var(--serif-font);--head-font:var(--serif-font)}
+/* Paper and Ink read as books: serif unless the document font is set to Sans. */
+.ed.theme-paper:not(.sans),.ed.theme-ink:not(.sans){--doc-font:var(--serif-font);--head-font:var(--serif-font)}

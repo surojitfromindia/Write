@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Write — theme preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#888;color:#222}
+.bar{position:sticky;top:0;z-index:5;display:flex;gap:.75rem;align-items:center;padding:.75rem 1rem;background:#222;color:#eee;font-size:.85rem}
+.bar button{border:1px solid #555;background:#333;color:#eee;padding:.35rem .8rem;border-radius:.4rem;cursor:pointer;font:inherit}
+.bar button.on{background:#eee;color:#111}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0}
+/* ---- tokens ---- */
+.light{--page:#f4f6fa;--surface:#fff;--subtle:#fafbfd;--ink:#2b3558;--ink2:#596280;--line:#e3e7ef;--line2:#c5cbd8;--mark:#fff1b8;--shadow:0 1px 4px rgba(16,24,40,.08);--doc:-apple-system,'Segoe UI',sans-serif}
+.dark{--page:#0f1117;--surface:#171a22;--subtle:#1e222c;--ink:#eceef5;--ink2:#9aa1b5;--line:#262a35;--line2:#363b4a;--mark:#4a3d0a;--shadow:0 1px 4px rgba(0,0,0,.5);--doc:-apple-system,'Segoe UI',sans-serif}
+.paper{--page:#ebe9e2;--surface:#f5f3ed;--subtle:#f0eee7;--ink:#232b29;--ink2:#5f6a65;--line:#dedbd2;--line2:#c3c0b5;--mark:#ebe0a6;--shadow:0 1px 3px rgba(35,43,41,.08),0 8px 24px rgba(35,43,41,.05);--doc:'Source Serif 4',Georgia,serif}
+.ink{--page:#171d1c;--surface:#202827;--subtle:#283231;--ink:#d9ddd6;--ink2:#97a39d;--line:#2c3635;--line2:#3d4948;--mark:#47482a;--shadow:0 1px 4px rgba(0,0,0,.55);--doc:'Source Serif 4',Georgia,serif}
+/* accents: brand / text / tint, per look */
+.light.a-main{--brand:#4457e0;--bt:#3646c8;--tint:#eef0ff}  .light.a-rose{--brand:#d6456f;--bt:#c23a62;--tint:#fdeff3}
+.light.a-teal{--brand:#0f766e;--bt:#0f766e;--tint:#e9f7f5}  .light.a-violet{--brand:#a33fb8;--bt:#8f2fa3;--tint:#f9eefc}
+.dark.a-main{--brand:#6b7cff;--bt:#8c9bff;--tint:#1b2040}   .dark.a-rose{--brand:#e5608a;--bt:#f08aab;--tint:#3a1a28}
+.dark.a-teal{--brand:#14b8a6;--bt:#2dd4bf;--tint:#0f2b28}   .dark.a-violet{--brand:#b457cc;--bt:#d58be8;--tint:#2d1a35}
+.paper.a-main{--brand:#b4532f;--bt:#9a4524;--tint:#f1e4da} .paper.a-rose{--brand:#b5405a;--bt:#a33650;--tint:#f7e4e6}
+.paper.a-teal{--brand:#3f6b4f;--bt:#3a6149;--tint:#e6eee4}  .paper.a-violet{--brand:#8a3a73;--bt:#7a2f66;--tint:#f5e3ee}
+.ink.a-main{--brand:#d9784a;--bt:#e08a5f;--tint:#2f2a25}    .ink.a-rose{--brand:#d4667c;--bt:#e08a9a;--tint:#30282b}
+.ink.a-teal{--brand:#6fa889;--bt:#8fc5a6;--tint:#233630}    .ink.a-violet{--brand:#a8668f;--bt:#c795b8;--tint:#2d2a30}
+.light.a-ink{--brand:#2b3558;--bt:#2b3558;--tint:#eceef5}
+.dark.a-ink{--brand:#eceef5;--bt:#eceef5;--tint:#232733;--on:#0f1117}
+.paper.a-ink{--brand:#2a3532;--bt:#2a3532;--tint:#e4e8e3}
+.ink.a-ink{--brand:#d9ddd6;--bt:#d9ddd6;--tint:#2b3735;--on:#171d1c}
+.dark.a-main,.dark.a-rose,.dark.a-teal,.dark.a-violet,.ink.a-main,.ink.a-rose,.ink.a-teal,.ink.a-violet{--on:#fff}
+/* ---- mock app ---- */
+.win{--on:#fff;background:var(--page);color:var(--ink);padding:0 0 1.5rem;min-height:640px;font-size:15px}
+.label{font:600 .7rem/1 sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:.7rem 1rem;color:var(--ink2)}
+.tabs{display:flex;gap:.25rem;padding:0 1rem .75rem;font-family:-apple-system,'Segoe UI',sans-serif;font-size:.8rem}
+.tab{padding:.35rem .7rem;border-radius:.35rem;color:var(--ink2)}
+.tab.act{background:var(--tint);color:var(--bt);font-weight:600}
+.sheet{margin:0 1rem;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);padding:2rem 2.25rem;font-family:var(--doc);line-height:1.7}
+.paper .sheet p,.ink .sheet p{text-align:justify;hyphens:auto}
+h1{font-size:1.6rem;margin:0 0 .75rem;line-height:1.2}
+h2{font-size:1.1rem;margin:1.25rem 0 .4rem}
+p{margin:0 0 .8rem}
+a{color:var(--bt)}
+mark{background:var(--mark);color:inherit;padding:0 .15rem}
+.ink2{color:var(--ink2)}
+blockquote{margin:0 0 .9rem;padding:.2rem 0 .2rem .9rem;border-left:3px solid var(--brand);color:var(--ink2)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.85em;background:var(--subtle);border:1px solid var(--line);padding:.05rem .3rem;border-radius:.25rem}
+.chk{display:flex;gap:.6rem;align-items:flex-start;margin:.2rem 0}
+.chk i{width:1rem;height:1rem;border:1.5px solid var(--line2);margin-top:.35rem;flex:none}
+.chk.d i{background:var(--brand);border-color:var(--brand)}
+.chk.d span{text-decoration:line-through;color:var(--ink2)}
+.btn{display:inline-block;background:var(--brand);color:var(--on);padding:.4rem .9rem;border-radius:.4rem;font:600 .8rem sans-serif;margin-right:.4rem}
+.btn.g{background:var(--tint);color:var(--bt)}
+.chips{display:flex;gap:.4rem;padding:.9rem 1rem 0}
+.chips span{width:1.1rem;height:1.1rem;border-radius:50%;background:var(--brand);border:2px solid var(--surface);outline:1px solid var(--line2)}
+</style></head><body>
+<div class="bar"><b>Accent:</b>
+<button data-a="ink" class="on">Ink (monochrome default)</button><button data-a="main">Indigo / Terracotta / Ember</button>
+<button data-a="rose">Rose</button><button data-a="teal">Teal / Sage</button><button data-a="violet">Orchid / Plum</button></div>
+<div class="grid" id="grid"></div>
+<script>
+const looks=[['light','Light — cool, clean'],['paper','Paper — warm, book'],['dark','Dark — blue-charcoal'],['ink','Ink — green slate, night book']];
+const body=n=>`<div class="label">${n}</div>
+<div class="tabs"><span class="tab act">Chapter 3</span><span class="tab">Notes</span><span class="tab">Outline</span></div>
+<article class="sheet">
+<h1>The long way home</h1>
+<p class="ink2">Draft 2 · 1,240 words</p>
+<p>The lamp on the desk made a small, <mark>honest circle of light</mark>, and everything beyond it was a matter of opinion. She wrote with the <a href="#">old pen</a>, the one that skipped, because the skipping reminded her to slow down.</p>
+<blockquote>Write the sentence you are afraid of, then keep it.</blockquote>
+<h2>Next steps</h2>
+<div class="chk d"><i></i><span>Rewrite the opening paragraph</span></div>
+<div class="chk"><i></i><span>Check the timeline with <code>notes.md</code></span></div>
+<p style="margin-top:1rem"><span class="btn">Export</span><span class="btn g">Focus mode</span></p>
+</article>
+<div class="chips"><span></span><span style="opacity:.6"></span><span style="opacity:.3"></span></div>`;
+const g=document.getElementById('grid');
+looks.forEach(([k,n])=>{const d=document.createElement('div');d.className=`win ${k} a-ink`;d.innerHTML=body(n);g.appendChild(d)});
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.win').forEach(w=>{w.className=w.className.replace(/a-\w+/,'a-'+b.dataset.a)})});
+</script></body></html>
