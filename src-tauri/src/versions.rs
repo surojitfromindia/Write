@@ -25,7 +25,7 @@ fn fnv64(s: &str) -> u64 {
     h
 }
 
-fn dir_for(app: &AppHandle, doc: &Path) -> PathBuf {
+pub(crate) fn dir_for(app: &AppHandle, doc: &Path) -> PathBuf {
     crate::data_dir(app)
         .join("versions")
         .join(format!("{:016x}", fnv64(&key(doc))))

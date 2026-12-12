@@ -1,15 +1,12 @@
 // Text expander: type a trigger (like ;date) and press Space or Tab to replace it.
-// Off unless "Text expander" is on in Settings.
+// The text can use replacement tags: built-ins like {date} and {cursor}, and the
+// user's own ({name}). Off unless "Text expander" is on in Settings.
 import { Extension } from '@tiptap/core';
-import { Plugin } from '@tiptap/pm/state';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { nowTime, today } from './insertables';
+import { CURSOR, fillTags } from './placeholders';
 import { store } from './state';
-
-/** Fills in {date}, {time} and {datetime}. */
-export function expand(text: string): string {
-  return text.replace(/\{(date|time|datetime)\}/g, (_m, k: string) => (k === 'date' ? today() : k === 'time' ? nowTime() : `${today()} ${nowTime()}`));
-}
 
 /** The snippet whose trigger ends right before `pos`, if the trigger starts a word. */
 function snippetBefore(view: EditorView, pos: number) {
@@ -26,10 +23,17 @@ function snippetBefore(view: EditorView, pos: number) {
 
 function insert(view: EditorView, from: number, to: number, text: string, tail: string) {
   const { schema } = view.state;
-  const lines = expand(text).split('\n');
-  const nodes = lines.flatMap((line, i) => [...(i ? [schema.nodes.hardBreak.create()] : []), ...(line ? [schema.text(line)] : [])]);
-  if (tail) nodes.push(schema.text(tail));
-  view.dispatch(view.state.tr.replaceWith(from, to, nodes).scrollIntoView());
+  const build = (part: string): PMNode[] =>
+    part.split('\n').flatMap((line, i) => [...(i ? [schema.nodes.hardBreak.create()] : []), ...(line ? [schema.text(line)] : [])]);
+  const filled = fillTags(text);
+  const at = filled.indexOf(CURSOR);
+  const before = build(at < 0 ? filled : filled.slice(0, at));
+  const after = at < 0 ? [] : build(filled.slice(at + 1));
+  if (tail) after.push(schema.text(tail));
+  const tr = view.state.tr.replaceWith(from, to, [...before, ...after]);
+  // {cursor} puts the caret there instead of after the text.
+  if (at >= 0) tr.setSelection(TextSelection.create(tr.doc, from + before.reduce((n, x) => n + x.nodeSize, 0)));
+  view.dispatch(tr.scrollIntoView());
 }
 
 export const Snippets = Extension.create({

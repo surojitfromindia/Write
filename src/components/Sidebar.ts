@@ -7,12 +7,17 @@ import type { Note } from '../lib/backend';
 import { h } from '../lib/dom';
 import { fuzzy, highlighted } from '../lib/fuzzy';
 import { svg } from '../lib/icons';
+import { library } from '../lib/library';
 import { notes, stem } from '../lib/notes';
 import { isMac } from '../lib/platform';
 import { fileName, store } from '../lib/state';
 import { samePath } from '../lib/tabs';
 import { openMenu } from './Menu';
 import { promptText } from './Prompt';
+import { libraryView, newCollection, newPageHere } from './Library';
+import { emptyState, type EmptyKind } from '../lib/empty';
+import { docBadge, docMeta } from '../lib/docmeta';
+import { notePreview, previewsOn, setPreviews } from '../lib/notePreview';
 
 interface Dir {
   name: string;
@@ -28,6 +33,8 @@ const MAX_W = 420;
 const DEFAULT_W = 240;
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+/** A note's name in lists: journal entries by their date. */
+const titleOf = (n: Note) => (library.has(n.path) ? library.titleOf(n.path) : stem(n.path));
 const dirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
 
 export function Sidebar(app: WriteApp) {
@@ -48,10 +55,11 @@ export function Sidebar(app: WriteApp) {
 
   // ── Header: folder switcher + actions ──
   const name = h('span', { class: 'n' });
+  const folderIcon = h('span', { class: 'i', html: svg('folder') });
   const folderBtn: HTMLButtonElement = h(
     'button',
     { type: 'button', class: 'sb-folder', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => folderMenu() },
-    h('span', { class: 'i', html: svg('folder') }),
+    folderIcon,
     name,
     h('span', { class: 'v', html: svg('chevronDown') }),
   );
@@ -59,7 +67,7 @@ export function Sidebar(app: WriteApp) {
     'div',
     { class: 'sb-head' },
     folderBtn,
-    ib('filePlus', 'New note', () => void newNote('')),
+    ib('filePlus', 'New', (e) => (library.isHome() ? newMenu(e.currentTarget as HTMLElement) : void newNote(''))),
     ib('panelLeft', 'Hide sidebar', () => app.toggleSidebar(false), isMac ? '⇧⌘E' : 'Ctrl+Shift+E'),
   );
 
@@ -192,12 +200,14 @@ export function Sidebar(app: WriteApp) {
   /** One note. `hit` highlights the matched letters; `showDir` adds its folder. */
   const fileRow = (n: Note, depth: number, opts: { showDir?: boolean; hit?: number[]; key?: boolean } = {}) => {
     const dir = dirOf(n.rel);
-    const title = stem(n.path);
+    const title = titleOf(n);
+    const prev = opts.hit ? null : notePreview(n);
+    const badge = docBadge(n.path);
     const row: HTMLElement = h(
       'button',
       {
         type: 'button',
-        class: 'sb-row sb-file',
+        class: 'sb-row sb-file' + (prev ? ' with-prev' : ''),
         style: `--depth:${depth}`,
         title: n.rel,
         onclick: () => open(n),
@@ -206,10 +216,11 @@ export function Sidebar(app: WriteApp) {
           fileMenu(n, row);
         },
       },
-      h('span', { class: 'i', html: svg('fileText') }),
+      badge ? h('span', { class: 'i' }, badge) : h('span', { class: 'i', html: svg('fileText') }),
       h('span', { class: 'n' }, ...(opts.hit ? highlighted(title, opts.hit) : [title])),
       opts.showDir && dir ? h('span', { class: 'd' }, dir) : null,
       !opts.showDir && notes.isPinned(n.path) ? h('span', { class: 'pin', title: 'Pinned', html: svg('pin') }) : null,
+      prev,
     );
     if (opts.key !== false) rows.set(n.path.toLowerCase(), row);
     return row;
@@ -282,7 +293,7 @@ export function Sidebar(app: WriteApp) {
     for (const n of [...d.files].sort((a, b) => byName(stem(a.path), stem(b.path)))) into.append(fileRow(n, depth));
   };
 
-  const empty = (text: string) => h('p', { class: 'sb-empty' }, text);
+  const empty = (text: string, kind: EmptyKind = 'folder') => emptyState(kind, text, 'sb-empty-state');
 
   const render = () => {
     app.root.classList.toggle('has-folder', !!notes.folder);
@@ -291,8 +302,12 @@ export function Sidebar(app: WriteApp) {
       list.replaceChildren();
       return;
     }
-    name.textContent = fileName(notes.folder.replace(/[\\/]+$/, '')) ?? notes.folder;
+    const home = library.isHome();
+    name.textContent = home ? 'Library' : (fileName(notes.folder.replace(/[\\/]+$/, '')) ?? notes.folder);
+    folderIcon.innerHTML = svg(home ? 'library' : 'folder');
     folderBtn.title = notes.folder;
+    input.placeholder = home ? 'Filter the library' : 'Filter notes';
+    el.classList.toggle('is-library', home);
     const out: Node[] = [];
 
     if (query) {
@@ -300,7 +315,7 @@ export function Sidebar(app: WriteApp) {
       const byPath = query.includes('/');
       const hits = notes.notes
         .map((n) => {
-          const m = fuzzy(byPath ? n.rel : stem(n.path), query);
+          const m = fuzzy(byPath ? n.rel : titleOf(n), query);
           return m && { n, at: byPath ? undefined : m.at, score: m.score };
         })
         .filter((x): x is NonNullable<typeof x> => !!x)
@@ -310,7 +325,7 @@ export function Sidebar(app: WriteApp) {
         section(
           'Matches',
           String(hits.length),
-          ...(hits.length ? hits.map((x) => fileRow(x.n, 0, { showDir: true, hit: x.at })) : [empty(`No note matches “${query}”.`)]),
+          ...(hits.length ? hits.map((x) => fileRow(x.n, 0, { showDir: true, hit: x.at })) : [empty(`No note matches “${query}”.`, 'search')]),
         ),
       );
     } else {
@@ -333,9 +348,11 @@ export function Sidebar(app: WriteApp) {
             'Tagged',
             String(tagged.length),
             h('div', { class: 'sb-chips' }, chip),
-            ...(tagged.length ? tagged.map((n) => fileRow(n, 0, { showDir: true })) : [empty(`No notes tagged #${notes.tag}.`)]),
+            ...(tagged.length ? tagged.map((n) => fileRow(n, 0, { showDir: true })) : [empty(`No notes tagged #${notes.tag}.`, 'tag')]),
           ),
         );
+      } else if (home) {
+        out.push(...libraryView(app, { register: (p, row) => rows.set(p.toLowerCase(), row), rerender: () => render() }));
       } else {
         const n = notes.notes.length;
         const body = h('div', { class: 'sb-tree' });
@@ -479,7 +496,44 @@ export function Sidebar(app: WriteApp) {
     if (path) await app.openPath(path).catch(() => {});
   }
 
+  function newMenu(anchor: HTMLElement) {
+    const c = library.collectionOf(app.active.path);
+    openMenu(
+      anchor,
+      [
+        { label: 'Today’s journal entry', icon: 'sunrise', kbd: 'Ctrl+J', run: () => void library.openToday(app) },
+        ...(c && c.kind !== 'journal' ? [{ label: c.kind === 'book' ? `New chapter in ${c.title}` : `New page in ${c.title}`, icon: 'filePlus', kbd: 'Ctrl+Shift+J', run: () => void newPageHere(app) }] : []),
+        { sep: true },
+        { label: 'New notebook…', icon: 'notebook', run: () => void newCollection(app, 'notebook') },
+        { label: 'New book…', icon: 'book', run: () => void newCollection(app, 'book') },
+        { label: 'New journal…', icon: 'calendar', run: () => void newCollection(app, 'journal') },
+      ],
+      { label: 'New', minWidth: 240 },
+    );
+  }
+
   function folderMenu() {
+    if (library.isHome()) {
+      openMenu(
+        folderBtn,
+        [
+          { label: 'Today’s journal entry', icon: 'sunrise', kbd: 'Ctrl+J', run: () => void library.openToday(app) },
+          { label: 'New notebook…', icon: 'notebook', run: () => void newCollection(app, 'notebook') },
+          { label: 'New book…', icon: 'book', run: () => void newCollection(app, 'book') },
+          { label: 'New journal…', icon: 'calendar', run: () => void newCollection(app, 'journal') },
+          { sep: true },
+          { label: 'Find in library…', icon: 'folderSearch', kbd: 'Ctrl+Shift+F', run: () => app.hooks.openFolderSearch() },
+          { label: 'Show library in folder', icon: 'folderOpen', run: () => library.reveal() },
+          { label: 'Reload', icon: 'refresh', run: () => void library.refresh().then(() => notes.refresh()) },
+          { label: previewsOn() ? 'Hide note previews' : 'Show note previews', icon: 'fileText', run: () => (setPreviews(!previewsOn()), render()) },
+          { sep: true },
+          { label: 'Open a folder…', icon: 'folder', kbd: 'Ctrl+Shift+O', run: () => void app.openFolder() },
+          { label: 'Hide sidebar', icon: 'panelLeft', kbd: 'Ctrl+Shift+E', run: () => app.toggleSidebar(false) },
+        ],
+        { label: 'Library actions', minWidth: 240 },
+      );
+      return;
+    }
     openMenu(
       folderBtn,
       [
@@ -487,16 +541,21 @@ export function Sidebar(app: WriteApp) {
         { label: 'Find in folder…', icon: 'folderSearch', kbd: 'Ctrl+Shift+F', run: () => app.hooks.openFolderSearch() },
         { label: 'Reload folder', icon: 'refresh', run: () => void notes.refresh() },
         { label: 'Collapse all folders', icon: 'listTree', run: () => collapseAll() },
+        { label: previewsOn() ? 'Hide note previews' : 'Show note previews', icon: 'fileText', run: () => (setPreviews(!previewsOn()), render()) },
         { sep: true },
         { label: 'Open another folder…', icon: 'folderOpen', kbd: 'Ctrl+Shift+O', run: () => void app.openFolder() },
         { label: 'Hide sidebar', icon: 'panelLeft', kbd: 'Ctrl+Shift+E', run: () => app.toggleSidebar(false) },
-        { label: 'Close folder', icon: 'x', run: () => void notes.close() },
+        library.root
+          ? { label: 'Back to library', icon: 'library', run: () => void notes.close() }
+          : { label: 'Close folder', icon: 'x', run: () => void notes.close() },
       ],
       { label: 'Folder actions', minWidth: 240 },
     );
   }
 
   notes.on(render);
+  library.on(render);
+  docMeta.on(render);
   app.onTabs(highlight);
   store.on((_s, c) => {
     if (c.has('path')) highlight();

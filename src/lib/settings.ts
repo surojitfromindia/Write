@@ -2,7 +2,8 @@
 // first paint use the right theme and accent without waiting for IPC.
 import type { Store as TauriStore } from '@tauri-apps/plugin-store';
 import { inTauri } from './backend';
-import { DEFAULT_SETTINGS, type Settings, type Snippet } from './state';
+import { RESERVED_TAGS, TAG_NAME } from './placeholders';
+import { DEFAULT_SETTINGS, type CustomTag, type Settings, type Snippet } from './state';
 
 const MIRROR = 'write.settings';
 let storePromise: Promise<TauriStore | null> | null = null;
@@ -29,6 +30,21 @@ export function sanitizeSnippets(raw: unknown): Snippet[] {
   return out;
 }
 
+/** Keeps tags with a valid, unused, non-built-in name; braces typed around a name are dropped. */
+export function sanitizeTags(raw: unknown): CustomTag[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CustomTag[] = [];
+  for (const r of raw.slice(0, 200)) {
+    const name = String((r as CustomTag)?.name ?? '').trim().replace(/^\{+|\}+$/g, '');
+    const key = name.toLowerCase();
+    if (!TAG_NAME.test(name) || RESERVED_TAGS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ name, value: String((r as CustomTag)?.value ?? '').slice(0, 5000) });
+  }
+  return out;
+}
+
 function sanitize(raw: Partial<Settings> | null | undefined): Settings {
   const s = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
   if (!['system', 'light', 'paper', 'dark', 'ink'].includes(s.theme)) s.theme = 'system';
@@ -51,7 +67,11 @@ function sanitize(raw: Partial<Settings> | null | undefined): Settings {
   s.readability = s.readability === true;
   s.snippetsOn = s.snippetsOn === true;
   s.snippets = sanitizeSnippets(s.snippets);
+  s.customTags = sanitizeTags(s.customTags);
   s.pomodoro = s.pomodoro === true;
+  s.progressBar = s.progressBar !== false;
+  s.lineGlow = s.lineGlow === true;
+  if (!['off', 'adverbs', 'adjectives', 'verbs', 'fillers', 'all'].includes(s.grammar)) s.grammar = 'off';
   const mins = (v: unknown, d: number) => Math.min(180, Math.max(1, Math.round(Number(v)) || d));
   s.pomoWork = mins(s.pomoWork, 25);
   s.pomoShort = mins(s.pomoShort, 5);

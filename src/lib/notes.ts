@@ -23,6 +23,8 @@ export interface Backlink {
 
 class Notes {
   folder: string | null = null;
+  /** The library: shown whenever no other folder is open. */
+  home: string | null = null;
   notes: Note[] = [];
   truncated = false;
   loading = false;
@@ -44,14 +46,15 @@ class Notes {
   }
 
   /** Loads the open folder and the pins; follows changes made in other windows. */
-  async init() {
+  async init(home: string | null = null) {
+    this.home = home;
     const [folder, pins] = await Promise.all([api.currentFolder().catch(() => null), api.pinnedFiles().catch(() => [] as string[])]);
     this.pins = pins;
-    if (folder) await this.setFolder(folder, false);
+    if (folder ?? home) await this.setFolder(folder ?? home, false);
     else this.changed();
     if (!inTauri) return;
     listen<{ from: string; folder: string | null }>('folder-changed', (e) => {
-      if (e.payload.from !== win.label) void this.setFolder(e.payload.folder, false);
+      if (e.payload.from !== win.label) void this.setFolder(e.payload.folder ?? this.home, false);
     }).catch(() => {});
     listen<{ from: string; pins: string[] }>('pins-changed', (e) => {
       if (e.payload.from === win.label) return;
@@ -77,7 +80,8 @@ class Notes {
 
   async close() {
     await api.closeFolder().catch(() => {});
-    await this.setFolder(null, true);
+    await this.setFolder(this.home, false);
+    if (inTauri) void emit('folder-changed', { from: win.label, folder: null }).catch(() => {});
   }
 
   private async setFolder(folder: string | null, announce: boolean) {

@@ -38,7 +38,7 @@ body.ink-boot{background:#171d1c}
 .ed .sep{width:1px;height:1.25rem;background:var(--line);margin:0 0.375rem;flex-shrink:0}
 
 /* ── Title bar ─────────────────────────────────────────── */
-.titlebar{height:2.5rem;flex-shrink:0;display:flex;align-items:center;background:var(--surface);padding-inline-start:0.75rem;user-select:none}
+.titlebar{position:relative;height:2.5rem;flex-shrink:0;display:flex;align-items:center;background:var(--surface);border-bottom:1px solid var(--line);padding-inline-start:0.75rem;user-select:none}
 /* macOS: the system's buttons are hidden (hide_traffic_lights in lib.rs) and Write
    draws its own larger red/yellow/green ones at the top left (.traffic). */
 .ed.mac .titlebar{padding-inline:0.875rem 0.5rem}
@@ -58,6 +58,20 @@ body.ink-boot{background:#171d1c}
 .titlebar .drag{flex:1 1 auto;align-self:stretch;min-width:2rem}
 /* Tabs */
 .titlebar .tab-slot{display:flex;align-self:stretch;min-width:0;flex:0 1 auto}
+/* One pane: no tab strip; the document's name sits centred and opens the switcher.
+   (The strip stays mounted in the slot so Panes can move it back when the window splits.) */
+.titlebar .tab-slot{display:none}
+.titlebar .doc-switch{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(44%,28rem);display:flex;align-items:center;gap:0.125rem}
+.titlebar .doc-switch .tb-btn{margin:0}
+.titlebar .doc-title{min-width:0;height:1.75rem;display:flex;align-items:center;gap:0.375rem;padding:0 0.375rem 0 0.625rem;font-size:0.8125rem;font-weight:600;color:var(--ink);border:1px solid transparent}
+.titlebar .doc-title .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titlebar .doc-title.dirty .name::after{content:"";display:inline-block;width:0.375rem;height:0.375rem;margin-inline-start:0.375rem;vertical-align:middle;background:var(--ink2)}
+.titlebar .doc-title .count{flex-shrink:0;min-width:1.125rem;height:1.125rem;padding:0 0.25rem;display:inline-flex;align-items:center;justify-content:center;font-size:0.6875rem;font-weight:500;color:var(--ink2);background:var(--muted);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.titlebar .doc-title .count[hidden]{display:none}
+.titlebar .doc-title .chev{display:flex;color:var(--ink2)}
+.titlebar .doc-title .chev svg{width:0.75rem;height:0.75rem}
+.titlebar .doc-title:hover,.titlebar .doc-title[aria-expanded=true]{background:var(--muted);border-color:var(--line)}
+.titlebar .doc-title:hover .chev,.titlebar .doc-title[aria-expanded=true] .chev{color:var(--ink)}
 .titlebar .tab-slot .tabs{flex:1 1 auto}
 /* Square pills: the active tab gets a soft accent fill, the rest stay plain */
 .tabs{display:flex;align-items:center;gap:0.125rem;align-self:stretch;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
@@ -82,6 +96,9 @@ body.ink-boot{background:#171d1c}
 .titlebar .more svg{width:1rem;height:1rem}
 .titlebar .save-state{margin-inline-end:0.5rem;display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;color:var(--ink2);white-space:nowrap}
 .titlebar .save-state svg{width:0.875rem;height:0.875rem}
+.titlebar .save-state[hidden]{display:none}
+.titlebar .save-state{transition:opacity .4s ease}
+.titlebar .save-state.gone{opacity:0}
 .titlebar .wcs{display:flex;height:100%;flex-shrink:0}
 .titlebar .wc{width:2.875rem;height:100%;display:flex;align-items:center;justify-content:center}
 .titlebar .wc svg{width:0.625rem;height:0.625rem}
@@ -107,7 +124,7 @@ body.ink-boot{background:#171d1c}
 .body{flex:1 1 auto;min-height:0;display:flex;position:relative}
 /* The toolbar's bottom border already separates it from the body; the body only
    needs its own top line in focus mode, when the toolbar is hidden. */
-.ed.focus .body{border-top:1px solid var(--line)}
+/* (focus mode: the title bar's own bottom line separates it from the page) */
 
 /* Outline */
 .outline{width:15rem;flex-shrink:0;background:var(--surface);border-inline-end:1px solid var(--line);padding:1.25rem 0.75rem;display:flex;flex-direction:column;gap:0.25rem;min-height:0}
@@ -116,20 +133,23 @@ body.ink-boot{background:#171d1c}
 .outline .overline,.goal-pop .overline{font-size:0.75rem;line-height:1rem;font-weight:700;letter-spacing:0.05rem;text-transform:uppercase;color:var(--ink2)}
 .outline .count{font-size:0.75rem;color:var(--ink2)}
 .outline-nav{display:flex;flex-direction:column;min-height:0;overflow-y:auto;flex:0 1 auto}
-.outline-nav .ol{display:block;padding:0.375rem 0.5rem;text-decoration:none;color:var(--ink);font-size:0.8125rem;line-height:1.25rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.outline-nav .ol.h1.active{color:var(--brand-text);font-weight:700}
-.outline-nav .group{display:flex;flex-direction:column;margin-inline-start:0.75rem;border-inline-start:1px solid var(--line)}
-.outline-nav .group .ol{display:flex;align-items:center;gap:0.5rem;padding:0.375rem 0.5rem 0.375rem 0;color:var(--ink2);font-weight:400}
-.outline-nav .group .ol .tick{width:0.5rem;height:1px;background:var(--line2);flex-shrink:0}
-.outline-nav .group .ol.h3 .tick{width:1.25rem}
+/* One system for every level: plain indented text, no ticks or guide lines. Titles are a touch
+   stronger; the section in view takes the accent colour and a 2px bar, never a weight change. */
+.outline-nav .ol{display:block;padding:0.375rem 0.5rem;text-decoration:none;color:var(--ink);font-size:0.8125rem;line-height:1.25rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:inset 2px 0 0 transparent;transition:color .12s,box-shadow .12s}
+.outline-nav .group{display:flex;flex-direction:column}
+.outline-nav .group .ol{display:block;color:var(--ink2);font-weight:400}
+.outline-nav .group .ol.h2{padding-inline-start:1.25rem}
+.outline-nav .group .ol.h3{padding-inline-start:2rem}
+.outline-nav .group .ol .tick{display:none}
 .outline-nav .group .ol .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.outline-nav .group .ol.active{color:var(--brand-text);font-weight:700}
-.outline-nav .group .ol.active .tick{background:var(--brand-text)}
+.outline-nav .ol:hover{color:var(--ink)}
+.outline-nav .ol.active,.outline-nav .group .ol.active{color:var(--brand-text);box-shadow:inset 2px 0 0 var(--brand-text)}
 .outline .empty{padding:0.375rem 0.5rem;font-size:0.8125rem;line-height:1.25rem;color:var(--ink2)}
 .outline .spacer{flex:1 1 auto}
 .outline .hints{border-top:1px solid var(--line);padding:0.75rem 0.5rem 0;display:flex;flex-direction:column;gap:0.25rem}
-.outline .hints span{font-size:0.75rem;line-height:1.125rem;color:var(--ink2)}
-.ed kbd{font-family:var(--ui-font);font-size:0.6875rem;padding:0 0.25rem;border:1px solid var(--line2);color:var(--ink)}
+.outline .hints span{display:flex;justify-content:space-between;gap:0.5rem;font-size:0.75rem;line-height:1.125rem;color:var(--ink2)}
+/* Shortcuts read as plain text everywhere (menus, palette, hints): no key chips. */
+.ed kbd{font-family:var(--ui-font);font-size:0.75rem;padding:0;border:0;color:var(--ink2)}
 
 /* Document area */
 .doc-area{flex:1 1 auto;min-width:0;overflow-y:auto;padding:2.5rem 1.5rem 3rem;background:var(--paper);position:relative}
@@ -137,7 +157,8 @@ body.ink-boot{background:#171d1c}
 /* No sheet: the document sits straight on the theme background */
 .paper{max-width:47.5rem;margin:0 auto;background:var(--paper);border:1px solid transparent;box-shadow:none;padding:3.5rem 4.5rem 4.5rem;font-family:var(--doc-font);font-size:1rem;line-height:1.75rem;color:var(--ink);position:relative}
 .ed.focus .paper{border-color:transparent;box-shadow:none}
-.ed.theme-paper .paper .ProseMirror p,.ed.theme-ink .paper .ProseMirror p{text-align:justify;hyphens:auto}
+/* Book looks justify and hyphenate only where the line is long enough to do it without word breaks every other line. */
+.ed.full-width.theme-paper .paper .ProseMirror p,.ed.full-width.theme-ink .paper .ProseMirror p{text-align:justify;hyphens:auto}
 /* Full width: no sheet; the text column stays readable (about 90 characters) and centred. */
 .ed.full-width .doc-area{background:var(--paper);padding:0}
 .ed.full-width .paper{max-width:none;margin:0;border-color:transparent;box-shadow:none;min-height:100%;padding:3.5rem 3.5rem 4.5rem;box-sizing:border-box}
@@ -153,6 +174,12 @@ body.ink-boot{background:#171d1c}
 .statusbar .meta{overflow:hidden;text-overflow:ellipsis}
 .statusbar .zoom{min-width:2.75rem;text-align:center}
 .statusbar .sep{height:0.75rem}
+/* Set-once controls (timer, zoom, width, focus, theme) stay quiet until the pointer comes near. */
+.statusbar .sb-right{opacity:.45;transition:opacity .2s ease}
+.statusbar:hover .sb-right,.statusbar .sb-right:focus-within,.statusbar .sb-right:has([aria-expanded=true],.pomo.running){opacity:1}
+.statusbar [hidden]{display:none}
+/* Focus mode: no chrome at all. The bar comes back with the rest when you leave. */
+.ed.focus .statusbar{display:none}
 
 /* ── Popovers / menus ──────────────────────────────────── */
 .pop{position:fixed;z-index:50;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-raised);color:var(--ink)}
@@ -165,6 +192,11 @@ body.ink-boot{background:#171d1c}
 .menu .mi svg{width:1rem;height:1rem;color:var(--ink2)}
 .menu .mi .lbl{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}
 .menu .mi .kb{color:var(--ink2);font-size:0.75rem;margin-inline-start:1.5rem}
+.menu .mi .mx{display:flex;align-items:center;justify-content:center;width:1.375rem;height:1.375rem;margin-inline:0.5rem -0.375rem;flex-shrink:0;visibility:hidden}
+.menu .mi .mx svg{width:0.75rem;height:0.75rem;color:var(--ink2)}
+.menu .mi:hover .mx,.menu .mi:focus-visible .mx{visibility:visible}
+.menu .mi .mx:hover{background:var(--line)}
+.menu .mi .mx:hover svg{color:var(--ink)}
 .menu .mi .chk{width:1rem;height:1rem;color:var(--brand-text)}
 .menu .mi.sel{color:var(--brand-text)}
 .menu .mi.sel svg{color:var(--brand-text)}
@@ -183,9 +215,6 @@ body.ink-boot{background:#171d1c}
 .selmenu .ib{width:2rem;height:2rem}
 .selmenu .sep{height:1.125rem;margin:0 0.25rem}
 .selmenu[hidden]{display:none}
-.selmenu .dd{width:7.5rem;height:2rem;display:flex;align-items:center;justify-content:space-between;gap:0.375rem;padding:0 0.375rem 0 0.625rem;font-size:0.8125rem;white-space:nowrap}
-.selmenu .dd svg{width:0.75rem;height:0.75rem}
-.selmenu .dd .dd-label{overflow:hidden;text-overflow:ellipsis;text-box:trim-both cap alphabetic}
 
 /* Inline forms (link / comment) */
 .inline-form{display:flex;align-items:center;gap:0.25rem;padding:0.25rem}
@@ -247,7 +276,7 @@ body.ink-boot{background:#171d1c}
 .toggle input{appearance:none;width:2.25rem;height:1.25rem;border:1px solid var(--line2);background:var(--subtle);position:relative;cursor:pointer;margin:0;flex-shrink:0;transition:background-color .12s}
 .toggle input::after{content:"";position:absolute;top:2px;left:2px;width:0.875rem;height:0.875rem;background:var(--ink2);transition:transform .12s,background-color .12s}
 .toggle input:checked{background:var(--brand);border-color:var(--brand)}
-.toggle input:checked::after{transform:translateX(1rem);background:#ffffff}
+.toggle input:checked::after{transform:translateX(1rem);background:var(--on-brand)}
 .toggle input:focus-visible{outline:2px solid var(--brand-text);outline-offset:2px}
 .toggle small{display:block;color:var(--ink2);font-size:0.75rem;line-height:1.125rem}
 
@@ -258,7 +287,10 @@ body.ink-boot{background:#171d1c}
 .palette-list li{display:flex;align-items:center;gap:0.625rem;height:2.25rem;padding:0 0.75rem;font-size:0.8125rem;cursor:pointer}
 .palette-list li svg{width:1rem;height:1rem;color:var(--ink2)}
 .palette-list li .lbl{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.palette-list li .keys{display:flex;gap:0.25rem}
+.palette-list li .kb{color:var(--ink2);font-size:0.75rem;margin-inline-start:1.5rem}
+.palette-list li.phead{height:auto;padding:0.5rem 0.75rem 0.25rem;font-size:0.75rem;line-height:1rem;font-weight:700;letter-spacing:0.05rem;text-transform:uppercase;color:var(--ink2);cursor:default}
+.palette-foot{border-top:1px solid var(--line);padding:0.5rem 1rem;font-size:0.75rem;color:var(--ink2)}
+.palette-foot[hidden]{display:none}
 .palette-list li[aria-selected="true"]{background:var(--muted)}
 .palette-list .none{color:var(--ink2);cursor:default}
 
@@ -279,10 +311,12 @@ body.ink-boot{background:#171d1c}
 .settings-col{display:flex;flex-direction:column;gap:1.25rem;min-width:0}
 .settings-col + .settings-col{border-inline-start:1px solid var(--line);padding-inline-start:2rem}
 .settings-col h3{margin:0;padding-bottom:0.5rem;border-bottom:1px solid var(--line);font-size:0.9375rem;line-height:1.25rem;font-weight:700}
-.dialog.settings .swatches{flex-wrap:wrap;gap:0.75rem 1rem}
+.dialog.settings .swatches{flex-wrap:nowrap;gap:0.875rem;padding:0.125rem 0.25rem}
+.dialog.settings .swatches .dot{width:1.5rem;height:1.5rem}
+.dialog legend .legend-value{margin-inline-start:0.5rem;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink)}
 .settings-extras{display:flex;flex-direction:column;gap:1rem}
 .dialog .settings-note{font-size:0.8125rem}
-.extras-list{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem 2rem}
+.extras-list{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem 2rem;align-items:start}
 @media (max-width:46rem){
   .settings-cols,.extras-list{grid-template-columns:1fr;gap:1.5rem}
   .settings-col + .settings-col{border-inline-start:0;padding-inline-start:0}
@@ -353,6 +387,19 @@ body.ink-boot{background:#171d1c}
 .goal-ring.done svg{stroke:currentColor;stroke-width:3}
 .goal-pop{position:fixed;z-index:50;display:flex;flex-direction:column;gap:0.5rem;padding:0.75rem;width:13rem}
 .goal-pop .row{display:flex;justify-content:flex-end;gap:0.5rem}
+.doc-pop{width:20.5rem;gap:0.625rem}
+/* The popover takes focus so Esc works; it is not a control, so no focus ring around it. */
+.ed .doc-pop:focus,.ed .doc-pop:focus-visible{outline:none}
+.doc-pop .doc-meta{margin:0;font-size:0.8125rem;color:var(--ink)}
+.doc-pop dl{display:grid;grid-template-columns:1fr auto;gap:0.25rem 1rem;margin:0;font-size:0.8125rem}
+.doc-pop dt{color:var(--ink2)}
+.doc-pop dd{margin:0;text-align:end;font-weight:600;font-variant-numeric:tabular-nums}
+.doc-pop p.hint{margin:0;font-size:0.75rem;line-height:1.125rem;color:var(--ink2)}
+.doc-pop .overline + *{margin-top:-0.25rem}
+.doc-pop .overline:not(:first-child),.doc-pop .goal-form{border-top:1px solid var(--line);padding-top:0.625rem}
+.goal-form{display:flex;flex-direction:column;gap:0.5rem}
+.goal-form .row .field{flex:1 1 auto;min-width:0;height:2rem}
+.goal-form .row{justify-content:stretch}
 .toggle input.goal-field{appearance:textfield;width:6rem;height:2rem;background:var(--surface);cursor:text;padding:0 0.5rem;transition:none}
 .toggle input.goal-field::after{content:none}
 .dialog fieldset .toggle + .toggle{margin-top:0.5rem}
@@ -441,15 +488,6 @@ body.ink-boot{background:#171d1c}
 .slash-list .sh{flex:1 1 auto;min-width:0;text-align:end;color:var(--ink2);font-size:0.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Reading level chip + popover */
-.statusbar .score{padding:0 0.25rem;height:1.25rem;font-size:0.75rem;color:var(--ink2);border:0;background:none;cursor:pointer}
-.statusbar .score:hover,.statusbar .score:focus-visible{color:var(--ink);background:var(--muted)}
-.statusbar .score[hidden]{display:none}
-.score-pop{width:17rem;display:flex;flex-direction:column;gap:0.5rem;padding:0.75rem}
-.score-pop dl{display:grid;grid-template-columns:1fr auto;gap:0.25rem 1rem;margin:0;font-size:0.8125rem}
-.score-pop dt{color:var(--ink2)}
-.score-pop dd{margin:0;text-align:end;font-weight:600}
-.score-pop p{margin:0;font-size:0.8125rem;color:var(--ink)}
-.score-pop p.hint{font-size:0.75rem;color:var(--ink2)}
 
 /* Settings: Extras tab */
 .toggle .linkish{display:inline-block;margin-top:0.25rem;padding:0;border:0;background:none;color:var(--brand-text);font-size:0.75rem;text-decoration:underline;cursor:pointer}
@@ -475,8 +513,20 @@ textarea.prompt-field,.sn-row textarea{height:auto;padding:0.5rem 0.75rem;resize
 .sn-head,.sn-row{display:grid;grid-template-columns:8rem 1fr 2rem;gap:0.5rem;align-items:start}
 .sn-head{font-size:0.75rem;font-weight:700;letter-spacing:0.05rem;text-transform:uppercase;color:var(--ink2);margin-bottom:-0.75rem}
 .sn-head span:last-child{grid-column:2 / 4}
-.sn-rows{display:flex;flex-direction:column;gap:0.5rem;max-height:16rem;overflow-y:auto}
+.sn-rows{display:flex;flex-direction:column;gap:0.5rem;max-height:16rem;overflow-y:auto;padding:0.25rem;margin:-0.25rem}
 .sn-row .field{width:100%;box-sizing:border-box}
+.sn-pane{display:flex;flex-direction:column;gap:1rem}
+.sn-pane[hidden]{display:none}
+.sn-tagname{display:flex;align-items:center;gap:0.125rem;font-family:var(--mono-font);color:var(--ink2)}
+.sn-tagname .field{min-width:0}
+.sn-row .field[aria-invalid="true"]{border-color:var(--close)}
+.dialog .sn-error{color:var(--close);font-size:0.8125rem;margin-top:-0.5rem}
+.sn-error[hidden]{display:none}
+.sn-chips{display:flex;flex-wrap:wrap;gap:0.25rem}
+.dialog .sn-chip{padding:0.125rem 0.5rem;border:1px solid var(--line2);background:var(--surface);color:var(--ink2);font-family:var(--mono-font);font-size:0.75rem;line-height:1.25rem;cursor:pointer}
+.dialog .sn-chip:hover{background:var(--muted);color:var(--ink)}
+.sn-chip:focus-visible{outline:2px solid var(--brand-text);outline-offset:1px}
+.dialog .sn-chip.custom{border-color:var(--brand-text);color:var(--brand-text);background:var(--brand-tint)}
 .dialog .actions .flex{flex:1 1 auto}
 
 /* Find in folder */
@@ -572,6 +622,58 @@ textarea.prompt-field,.sn-row textarea{height:auto;padding:0.5rem 0.75rem;resize
 .sidebar.resizing{user-select:none}
 @media print{.sidebar{display:none !important}}
 
+/* ── Library (the sidebar while the library is open) ─────────── */
+.ed .lib-today{display:flex;align-items:center;gap:0.5rem;width:100%;min-height:2.25rem;padding:0 0.625rem;font-size:0.875rem;font-weight:600;color:var(--brand-text);background:var(--brand-tint);text-align:start;flex-shrink:0}
+.ed .lib-today:hover{filter:brightness(0.97)}
+.lib-today .i{display:flex}
+.lib-today .i svg{width:1rem;height:1rem}
+.lib-today .n{flex:1 1 auto}
+.lib-today .d{font-size:0.75rem;font-weight:500;opacity:0.85;font-variant-numeric:tabular-nums}
+.lib-h .lib-acts{margin-inline-start:auto}
+.lib-acts{display:inline-flex;align-items:center;gap:0.125rem}
+.ed .lib-add{width:1.375rem;height:1.375rem;color:var(--ink2)}
+.ed .lib-add:hover{color:var(--ink);background:var(--muted)}
+.lib-add svg{width:0.8125rem;height:0.8125rem}
+/* A collection's own + and ⋯ show on hover / focus only. */
+.lib-coll .lib-acts{opacity:0;transition:opacity .1s}
+.lib-coll:hover .lib-acts,.lib-coll:focus-within .lib-acts,.lib-coll:focus-visible .lib-acts{opacity:1}
+.ed .lib-coll{cursor:pointer;font-weight:600}
+.lib-kids .sb-file::before{content:"";width:0.75rem;flex-shrink:0}
+.lib-num{display:inline-flex;justify-content:center;min-width:0.875rem;font-size:0.75rem;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
+.sb-file.active .lib-num{color:var(--brand-text)}
+.ed .lib-start{color:var(--ink2)}
+.ed .lib-start:hover{color:var(--ink)}
+.lib-entry[draggable=true]{cursor:grab}
+.lib-entry.dragging{opacity:0.45}
+.lib-entry.drop-before{box-shadow:inset 0 2px 0 var(--brand-text)}
+.lib-entry.drop-after{box-shadow:inset 0 -2px 0 var(--brand-text)}
+.ed .lib-more{align-self:flex-start;margin:0.125rem 0 0 0.5rem;padding:0.125rem 0.25rem;font-size:0.75rem;color:var(--brand-text)}
+.ed .lib-more:hover{text-decoration:underline}
+/* Month calendar: Monday first; a dot marks days with an entry. */
+.lib-cal{display:flex;flex-direction:column;gap:0.125rem;padding:0.125rem 0.375rem 0.5rem}
+.lib-cal-h{display:flex;align-items:center;justify-content:space-between}
+.ed .lib-cal-nav{width:1.5rem;height:1.5rem;color:var(--ink2)}
+.ed .lib-cal-nav:hover{color:var(--ink);background:var(--muted)}
+.lib-cal-nav svg{width:0.75rem;height:0.75rem}
+.lib-cal-h .lib-cal-nav:first-child svg{transform:scaleX(-1)}
+.ed .lib-cal-m{font-size:0.8125rem;font-weight:600;color:var(--ink);padding:0.125rem 0.375rem}
+.ed .lib-cal-m:hover{background:var(--muted)}
+.lib-week,.lib-days{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.lib-week span{text-align:center;font-size:0.625rem;font-weight:700;line-height:1.25rem;color:var(--ink2)}
+.ed .lib-day{position:relative;height:1.75rem;display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.ed .lib-day:hover:not(:disabled){background:var(--muted)}
+.ed .lib-day:disabled{color:var(--line2);cursor:default}
+.lib-day.has{font-weight:700}
+.lib-day.has::after{content:"";position:absolute;bottom:0.1875rem;left:50%;width:0.25rem;height:0.25rem;margin-left:-0.125rem;background:var(--brand-text)}
+.lib-day.today{box-shadow:inset 0 0 0 1px var(--brand-text);color:var(--brand-text)}
+.ed .lib-day.on{background:var(--brand);color:var(--on-brand)}
+.lib-day.on::after{background:var(--on-brand)}
+.lib-day.pad{pointer-events:none}
+/* Title bar: the collection before the document's name. */
+.titlebar .doc-title .crumb{flex-shrink:1;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--ink2)}
+.titlebar .doc-title .crumb::after{content:"›";margin-inline-start:0.375rem;color:var(--ink2)}
+.titlebar .doc-title .crumb[hidden]{display:none}
+
 /* Backlinks, under the outline */
 .backlinks{display:flex;flex-direction:column;min-height:0;flex:0 1 auto;margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--line)}
 .backlinks[hidden]{display:none}
@@ -597,6 +699,7 @@ textarea.prompt-field,.sn-row textarea{height:auto;padding:0.5rem 0.75rem;resize
 .statusbar .pomo[hidden]{display:none}
 .statusbar .pomo:hover,.statusbar .pomo:focus-visible,.statusbar .pomo[aria-expanded=true]{background:var(--muted);color:var(--ink)}
 .statusbar .pomo.running{color:var(--brand-text)}
+.statusbar .pomo.idle{padding:0;width:1.375rem;justify-content:center;margin-right:0.125rem}
 .statusbar .pomo.running.break{color:var(--ink)}
 .pomo-icon{display:flex}
 .pomo-icon svg{width:0.75rem;height:0.75rem}
@@ -616,6 +719,21 @@ textarea.prompt-field,.sn-row textarea{height:auto;padding:0.5rem 0.75rem;resize
 .pomo-ctrls .btn{display:inline-flex;align-items:center;justify-content:center;gap:0.375rem;margin:0}
 .pomo-pop .seg-icon{display:flex}
 .pomo-pop .seg-icon svg{width:0.75rem;height:0.75rem}
-.pomo-lens{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0.5rem 1rem;padding:0 0 0.5rem}
+.pomo-cell{display:flex;flex-direction:column;gap:0.75rem;min-width:0}
+.pomo-lens{display:flex;flex-direction:column;gap:0.375rem;padding-inline-start:0.75rem;border-inline-start:1px solid var(--line)}
+.pomo-lens[hidden]{display:none}
 .pomo-len{display:inline-flex;align-items:center;gap:0.375rem;font-size:0.8125rem;color:var(--ink2)}
 .pomo-len .field{width:3.5rem}
+
+/* ── Motion ────────────────────────────────────────────── */
+/* Menus, popovers and dialogs arrive with a short fade and a 4px settle, on the dock's easing.
+   Pop-ups above the status bar rise into place; everything else drops into place. */
+@keyframes pop-drop{from{opacity:0;transform:translateY(-4px)}}
+@keyframes pop-rise{from{opacity:0;transform:translateY(4px)}}
+@keyframes scrim-in{from{opacity:0}}
+.ed .menu{animation:pop-drop 120ms cubic-bezier(.2,.7,.2,1)}
+.ed .menu.up{animation-name:pop-rise}
+.ed .goal-pop,.ed .pomo-pop{animation:pop-rise 120ms cubic-bezier(.2,.7,.2,1)}
+.ed .scrim{animation:scrim-in 120ms ease-out}
+.ed .scrim > *{animation:pop-drop 160ms cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion: reduce){.ed .menu,.ed .goal-pop,.ed .pomo-pop,.ed .scrim,.ed .scrim > *{animation:none}}

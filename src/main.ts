@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/app.css';
 import './styles/editor.css';
 import './styles/dock.css';
+import './styles/features.css';
 import './styles/print.css';
 
 import { WriteApp } from './app';
@@ -12,6 +13,8 @@ import { openFolderSearch } from './components/FolderSearch';
 import { openQuickSwitcher } from './components/QuickSwitcher';
 import { Sidebar } from './components/Sidebar';
 import { notes } from './lib/notes';
+import { library } from './lib/library';
+import { newPageHere } from './components/Library';
 import { refreshLinks, setLinkHost } from './lib/wikilinks';
 import { SourceMode } from './components/SourceMode';
 import { setSlashHost } from './lib/slash';
@@ -25,15 +28,18 @@ import { Outline } from './components/Outline';
 import { SectionJumper } from './components/SectionJumper';
 import { SelectionMenu } from './components/SelectionMenu';
 import { openSettings } from './components/Settings';
+import { openHelp } from './components/Help';
 import { StatusBar } from './components/StatusBar';
 import { Pomodoro } from './components/Pomodoro';
 import { TitleBar } from './components/TitleBar';
 import { TableTools } from './components/TableTools';
 import { Toolbar } from './components/Toolbar';
 import { WritingAids } from './components/WritingAids';
+import { WikiPreview } from './components/WikiPreview';
 import { inTauri } from './lib/backend';
 import { h } from './lib/dom';
 import { bootSettings } from './lib/settings';
+import { baseline, recordWords } from './lib/stats';
 import { store } from './lib/state';
 import { isMac } from './lib/platform';
 import { win } from './lib/win';
@@ -72,6 +78,9 @@ function makeEditor(mount: HTMLElement): Editor {
     aids.updateCaret();
     if (store.get().focus) jumper.refresh();
     if (transaction.docChanged) {
+      // Opening or restoring a document is not writing.
+      if (transaction.getMeta('addToHistory') === false) baseline(app.active, ed.storage.characterCount.words());
+      else recordWords(app.active, ed.storage.characterCount.words());
       outline.update();
       status.update();
       find.update();
@@ -154,11 +163,13 @@ app.attach({
   toggleSource: () => source.toggle(),
   openPalette: () => openPalette(app),
   openSettings: () => openSettings(app),
+  openHelp: () => openHelp(app),
   openLink: () => selMenu.openLink(),
   openComment: () => selMenu.openComment(),
   hideSelectionMenu: () => selMenu.hide(),
   openSwitcher: () => titleBar.openSwitcher(),
   tabSwitched: () => {
+    baseline(app.active, app.editor.storage.characterCount.words());
     toolbar.update();
     selMenu.hide();
     outline.update();
@@ -180,6 +191,7 @@ app.attach({
 });
 panes.layout();
 wired = true;
+WikiPreview(app);
 
 // Status bar meta: "Draft · Last edited 2 minutes ago".
 function relative(t: number): string {
@@ -237,8 +249,11 @@ window.addEventListener(
     if (ctrl && !e.altKey && !e.shiftKey && k === 'r' && !isModalOpen()) return run(() => titleBar.openSwitcher());
     if (e.key === 'F5' || (ctrl && k === 'r') || (ctrl && e.shiftKey && k === 'i' && !import.meta.env.DEV)) return e.preventDefault();
     if (isModalOpen()) return; // dialogs handle their own keys
+    if (e.key === 'F1' || (ctrl && !e.altKey && e.shiftKey && (e.key === '?' || e.key === '/' || e.code === 'Slash'))) return run(() => openHelp(app));
     if (ctrl && !e.altKey) {
       if (k === 'n' && !e.shiftKey) return run(() => void app.newDoc());
+      if (k === 'j' && !e.shiftKey) return run(() => void library.openToday(app));
+      if (k === 'j' && e.shiftKey) return run(() => void newPageHere(app));
       if (k === 'n' && e.shiftKey) return run(() => void app.newWindow());
       if (k === 't' && !e.shiftKey) return run(() => void app.newTab());
       if (k === 'w' && !e.shiftKey) return run(() => void app.closeTab());
@@ -305,7 +320,10 @@ window.addEventListener('blur', () => root.classList.remove('mod-down'));
 
 (async () => {
   await app.loadPersistedSettings();
-  void notes.init();
+  // The library first: it is the folder the sidebar shows when no other is open,
+  // and today's journal entry is where a new session starts.
+  await library.init();
+  await notes.init(library.root);
   await app.start();
   if (!inTauri) document.title = `${store.get().title} — Write`;
   app.editor.commands.focus('start', { scrollIntoView: false });

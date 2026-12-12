@@ -25,6 +25,11 @@ import { RepeatedWords } from '../lib/repeated';
 import { Slash } from '../lib/slash';
 import { Snippets } from '../lib/snippets';
 import { WikiLinks, WikiText } from '../lib/wikilinks';
+import { BlockHandle } from '../lib/blockHandle';
+import { DateChip } from '../lib/dates';
+import { Fold } from '../lib/fold';
+import { GrammarColours } from '../lib/grammar';
+import { LinkCard } from '../lib/linkCard';
 
 export function DocArea() {
   // Draft / last-edited line; shown in the status bar rather than on the page.
@@ -98,6 +103,11 @@ export function createEditor(mount: HTMLElement, onImageFiles: (files: File[]) =
       Slash,
       Snippets,
       RepeatedWords,
+      GrammarColours,
+      LinkCard,
+      DateChip,
+      Fold,
+      BlockHandle,
       Lock,
       Markdown.configure({
         html: true,

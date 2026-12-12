@@ -151,6 +151,10 @@ export function Pomodoro(app: WriteApp): PomodoroApi {
     const t = fmt(ms);
     const run = isRunning();
     time.textContent = t;
+    // Idle (a fresh focus session, not started): just the icon. The time shows once it matters.
+    const idle = !run && phase === 'work' && done === 0 && ms >= minutesOf('work') * 60_000;
+    time.hidden = idle;
+    btn.classList.toggle('idle', idle);
     btn.classList.toggle('running', run);
     btn.classList.toggle('break', phase !== 'work');
     const state = run ? 'running' : 'paused';

@@ -58,10 +58,23 @@ export interface Note {
   modified: number;
   links: NoteLink[];
   tags: string[];
+  /** The opening words of the note, for previews. */
+  excerpt: string;
 }
 export interface FolderIndex {
   notes: Note[];
   truncated: boolean;
+}
+
+export type CollectionKind = 'journal' | 'notebook' | 'book';
+/** A journal, notebook or book in the library. */
+export interface Collection {
+  dir: string;
+  kind: CollectionKind;
+  title: string;
+  created: number;
+  /** Book chapters, by file name. */
+  order: string[];
 }
 
 export const inTauri = isTauri();
@@ -107,10 +120,30 @@ export const api = {
   closeFolder: () => call<void>('close_folder', undefined, null as unknown as void),
   scanFolder: (folder: string) => call<FolderIndex>('scan_folder', { folder }),
   createNote: (folder: string, rel: string, title: string) => call<string>('create_note', { folder, rel, title }),
+  libraryRoot: () => call<string>('library_root'),
+  listCollections: () => call<Collection[]>('list_collections', undefined, []),
+  createCollection: (kind: CollectionKind, title: string) => call<string>('create_collection', { kind, title }),
+  renameCollection: (dir: string, title: string) => call<string>('rename_collection', { dir, title }),
+  journalPath: (dir: string, date: string) => call<{ path: string; exists: boolean }>('journal_path', { dir, date }),
+  newEntryPath: (dir: string) => call<string>('new_entry_path', { dir }),
+  renameEntry: (path: string, title: string) => call<string>('rename_entry', { path, title }),
+  setBookOrder: (dir: string, order: string[]) => call<void>('set_book_order', { dir, order }),
+  trash: (path: string) => call<void>('trash', { path }),
+  allowLibraryPath: (path: string) => call<void>('allow_library_path', { path }),
+  revealInLibrary: (path: string | null) => call<void>('reveal_in_library', { path }),
   clearRecent: () => call<void>('clear_recent', undefined, null as unknown as void),
+  fetchPage: (url: string) => call<{ url: string; html: string }>('fetch_page', { url }),
+  fetchIcon: (url: string) => call<string>('fetch_icon', { url }),
+  openUrl: (url: string) => call<void>('open_url', { url }),
   /** Colours Windows 11's rounded window border; false where there is none (Windows 10, browser). */
   setWindowBorder: (theme: 'light' | 'paper' | 'dark' | 'ink') => call<boolean>('set_window_border', { theme }, false),
 };
+
+/** Opens a web address in the default browser (a new tab when Write runs in one). */
+export function openExternal(url: string) {
+  if (inTauri) void api.openUrl(url).catch(() => {});
+  else window.open(url, '_blank', 'noopener');
+}
 
 export function bytesToBase64(bytes: Uint8Array): string {
   let s = '';

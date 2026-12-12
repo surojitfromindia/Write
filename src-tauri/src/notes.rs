@@ -121,6 +121,8 @@ pub struct Note {
     modified: u64,
     links: Vec<Link>,
     tags: Vec<String>,
+    /// The first words of the note's text, for the sidebar's previews.
+    excerpt: String,
 }
 
 #[derive(Serialize, Default)]
@@ -195,13 +197,13 @@ fn index_file(root: &Path, path: &Path) -> Note {
         .unwrap_or(path)
         .to_string_lossy()
         .replace('\\', "/");
-    let (links, tags) = match meta {
-        Some(m) if m.len() <= MAX_INDEX_BYTES => fs::read(path)
-            .map(|b| scan_text(&String::from_utf8_lossy(&b)))
-            .unwrap_or_default(),
-        _ => (vec![], vec![]),
+    let text = match meta {
+        Some(m) if m.len() <= MAX_INDEX_BYTES => fs::read(path).map(|b| String::from_utf8_lossy(&b).to_string()).ok(),
+        _ => None,
     };
-    Note { path: path.to_string_lossy().to_string(), rel, modified, links, tags }
+    let (links, tags) = text.as_deref().map(scan_text).unwrap_or_default();
+    let excerpt = text.as_deref().map(|t| excerpt_of(t, ext_of(path) == "html" || ext_of(path) == "htm")).unwrap_or_default();
+    Note { path: path.to_string_lossy().to_string(), rel, modified, links, tags, excerpt }
 }
 
 /// Finds [[links]] and #tags, outside fenced code blocks and `inline code`.
@@ -242,6 +244,99 @@ fn scan_text(text: &str) -> (Vec<Link>, Vec<String>) {
         }
     }
     (links, tags)
+}
+
+const EXCERPT_CHARS: usize = 180;
+
+/// The opening prose of a note, without its title line and Markdown punctuation.
+fn excerpt_of(text: &str, html: bool) -> String {
+    let plain;
+    let text = if html {
+        // Tags out, roughly: good enough for a two-line preview.
+        let mut out = String::with_capacity(text.len().min(20_000));
+        let mut inside = false;
+        for c in text.chars().take(20_000) {
+            match c {
+                '<' => inside = true,
+                '>' => {
+                    inside = false;
+                    out.push('\n');
+                }
+                _ if !inside => out.push(c),
+                _ => {}
+            }
+        }
+        plain = out;
+        plain.as_str()
+    } else {
+        text
+    };
+    let mut out = String::new();
+    let mut fence = false;
+    let mut first = true;
+    for raw in text.lines() {
+        let t = raw.trim();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fence = !fence;
+            continue;
+        }
+        if fence || t.is_empty() || t == "---" || t == "***" || t.starts_with("[^") || t.eq_ignore_ascii_case("[toc]") || t.starts_with("$$") || t.starts_with('|') {
+            continue;
+        }
+        // The first line is the title the row already shows.
+        if first {
+            first = false;
+            if !html || t.len() < 120 {
+                continue;
+            }
+        }
+        if t.starts_with('#') && t.trim_start_matches('#').starts_with(' ') {
+            continue;
+        }
+        let t = t
+            .trim_start_matches(|c: char| c == '>' || c == ' ')
+            .trim_start_matches("[!NOTE]").trim_start_matches("[!TIP]").trim_start_matches("[!IMPORTANT]").trim_start_matches("[!WARNING]").trim_start_matches("[!CAUTION]")
+            .trim_start_matches("- [ ] ").trim_start_matches("- [x] ")
+            .trim_start_matches("- ").trim_start_matches("* ").trim_start_matches("+ ");
+        let t = t.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start_matches(". ");
+        if t.starts_with("![") {
+            continue;
+        }
+        let mut clean = String::with_capacity(t.len());
+        let mut chars = t.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                '*' | '_' | '`' | '~' | '=' | '[' => {}
+                ']' => {
+                    // [text](url): keep the text, drop the url.
+                    if chars.peek() == Some(&'(') {
+                        for d in chars.by_ref() {
+                            if d == ')' {
+                                break;
+                            }
+                        }
+                    }
+                }
+                _ => clean.push(c),
+            }
+        }
+        let clean = clean.trim();
+        if clean.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(clean);
+        if out.chars().count() >= EXCERPT_CHARS {
+            break;
+        }
+    }
+    let mut cut: String = out.chars().take(EXCERPT_CHARS).collect();
+    if out.chars().count() > EXCERPT_CHARS {
+        cut = cut.trim_end().to_string() + "…";
+    }
+    cut
 }
 
 /// The line with `code spans` blanked out.
@@ -350,6 +445,13 @@ pub fn create_note(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn excerpts_skip_the_title_and_markup() {
+        let e = excerpt_of("# Morning pages\n\nWoke **early** and read [a book](http://x.y).\n\n- [ ] call mum\n", false);
+        assert_eq!(e, "Woke early and read a book. call mum");
+        assert_eq!(excerpt_of("Just a title\n", false), "");
+    }
 
     #[test]
     fn finds_wiki_links() {

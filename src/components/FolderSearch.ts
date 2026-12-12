@@ -6,6 +6,7 @@ import { svg } from '../lib/icons';
 import { fileName } from '../lib/state';
 import { notes } from '../lib/notes';
 import { closeButton, modal } from './Dialog';
+import { emptyState } from '../lib/empty';
 
 // Kept for the session: the picked folder stays searchable until Write quits.
 let lastFolder: string | null = null;
@@ -76,6 +77,7 @@ export function openFolderSearch(app: WriteApp) {
           );
         }
         const n = res.hits.length;
+        if (!n) results.replaceChildren(emptyState('search', 'Nothing found. Try fewer words, or turn off Match case.'));
         status.textContent = n
           ? `${n}${res.truncated ? '+' : ''} ${n === 1 ? 'match' : 'matches'} in ${res.files} ${res.files === 1 ? 'file' : 'files'}${res.truncated ? ' (showing the first ones)' : ''}`
           : `No matches in ${res.scanned} ${res.scanned === 1 ? 'file' : 'files'}`;

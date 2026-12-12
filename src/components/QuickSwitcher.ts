@@ -4,6 +4,7 @@
 import type { WriteApp } from '../app';
 import { api } from '../lib/backend';
 import { h } from '../lib/dom';
+import { emptyState } from '../lib/empty';
 import { fuzzy, highlighted } from '../lib/fuzzy';
 import { svg, type IconName } from '../lib/icons';
 import { notes, stem } from '../lib/notes';
@@ -151,7 +152,7 @@ export function openQuickSwitcher(app: WriteApp) {
             h(
               'li',
               { class: 'none', role: 'option', 'aria-disabled': 'true' },
-              input.value.trim() ? 'No matching documents' : notes.folder ? 'This folder has no notes yet' : 'Open a document or a folder to see it here',
+              emptyState(input.value.trim() ? 'search' : 'folder', input.value.trim() ? 'No matching documents' : notes.folder ? 'This folder has no notes yet' : 'Open a document or a folder to see it here'),
             ),
           );
         }

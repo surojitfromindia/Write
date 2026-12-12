@@ -82,7 +82,8 @@ export function Toolbar(app: WriteApp) {
 
   const share = h(
     'button',
-    { class: 'cta share', type: 'button', title: 'Share and export', 'aria-label': 'Share and export', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: svg('share') },
+    // A plain icon button like its neighbours: a filled block here pulled the eye while writing.
+    { class: 'ib share', type: 'button', title: 'Share and export', 'aria-label': 'Share and export', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: svg('share') },
   );
   share.addEventListener('click', () => shareMenu(app, share));
 
@@ -116,7 +117,7 @@ export function Toolbar(app: WriteApp) {
       { head: 'Format' },
       { label: 'Strikethrough', icon: 'strike', kbd: 'Ctrl+Shift+X', selected: e.isActive('strike'), run: () => e.chain().focus().toggleStrike().run() },
       { label: 'Highlight', icon: 'highlight', kbd: 'Ctrl+Shift+H', selected: e.isActive('highlight'), run: () => e.chain().focus().toggleHighlight().run() },
-      { label: `Text size · ${currentFontSize(e)}`, icon: 'heading', run: openSizes },
+      { label: 'Text size…', icon: 'heading', kbd: String(currentFontSize(e)), run: openSizes },
       { head: 'Blocks' },
       { label: 'Numbered list', icon: 'listOrdered', kbd: 'Ctrl+Shift+7', selected: e.isActive('orderedList'), run: () => e.chain().focus().toggleOrderedList().run() },
       { label: 'Quote', icon: 'quote', kbd: 'Ctrl+Shift+B', selected: e.isActive('blockquote'), run: () => e.chain().focus().toggleBlockquote().run() },
@@ -124,9 +125,6 @@ export function Toolbar(app: WriteApp) {
       { head: 'Insert' },
       { label: 'Image…', icon: 'image', run: () => void app.insertImage() },
       { label: 'Table', icon: 'table', run: () => app.insertTable() },
-      { sep: true },
-      { label: 'Undo', icon: 'undo', kbd: 'Ctrl+Z', run: () => e.chain().focus().undo().run() },
-      { label: 'Redo', icon: 'redo', kbd: 'Ctrl+Y', run: () => e.chain().focus().redo().run() },
     ];
     openMenu(plusBtn, items, { label: 'More formatting and insert', minWidth: 248 });
   });

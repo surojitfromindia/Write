@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import type { Pane, PaneParts, WriteApp } from '../app';
 import { h } from '../lib/dom';
 import { DocArea } from './Editor';
+import { PageChrome } from './PageChrome';
 import { dragging, TabStrip } from './TabStrip';
 
 export function Panes(app: WriteApp, titleSlot: HTMLElement, makeEditor: (mount: HTMLElement) => Editor) {
@@ -28,7 +29,8 @@ export function Panes(app: WriteApp, titleSlot: HTMLElement, makeEditor: (mount:
     const { area, paper, mount } = DocArea();
     const head = h('div', { class: 'pane-head' });
     // `pane-main` holds the document and, when switched on, the source view beside it.
-    const wrap = h('section', { class: 'pane' }, head, h('div', { class: 'pane-main' }, area));
+    const main = h('div', { class: 'pane-main' }, area);
+    const wrap = h('section', { class: 'pane' }, head, main);
     views.set(area, { wrap, head });
     // Dropping a tab from the other pane onto this document moves it here.
     wrap.addEventListener(
@@ -51,6 +53,7 @@ export function Panes(app: WriteApp, titleSlot: HTMLElement, makeEditor: (mount:
       true,
     );
     const editor = makeEditor(mount);
+    PageChrome(app, main, area, paper, editor);
     return { editor, area, paper };
   };
 

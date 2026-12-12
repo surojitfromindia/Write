@@ -15,6 +15,9 @@ export interface Tab {
   scrollTop: number;
   imageCache: Map<string, string>;
   autosaveTimer?: number;
+  /** A library entry not written to disk yet (it is, on the first save). */
+  fresh?: boolean;
+  renameTimer?: number;
 }
 
 let next = 1;

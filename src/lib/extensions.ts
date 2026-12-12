@@ -4,6 +4,7 @@ import Strike from '@tiptap/extension-strike';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { svg } from './icons';
 import { store } from './state';
 
 declare module '@tiptap/core' {
@@ -97,18 +98,122 @@ let resolveImage: Resolver = async (src) => src;
 export function setImageResolver(fn: Resolver) {
   resolveImage = fn;
 }
+/** An image path next to the document (or a data: URL) as something an <img> can show. */
+export const resolveImageSrc = (src: string) => resolveImage(src);
 
+/** Image widths: the text column (normal), half of it, a little past it, or the whole sheet. */
+export const IMAGE_SIZES = [
+  { id: 'small', label: 'Small' },
+  { id: 'normal', label: 'Column' },
+  { id: 'wide', label: 'Wide' },
+  { id: 'full', label: 'Full' },
+] as const;
+type ImageSize = (typeof IMAGE_SIZES)[number]['id'];
+const SIZE_RE = /\|(small|wide|full)$/;
+
+/**
+ * A figure: the image, an optional caption and a width. In Markdown the caption is the image
+ * title and the width rides on the alt text, as Obsidian writes it: ![Harbour|wide](a.jpg "At dawn").
+ */
 export const LocalImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      alt: {
+        default: null,
+        parseHTML: (el) => (el.getAttribute('alt') ?? '').replace(SIZE_RE, '') || null,
+      },
+      size: {
+        default: 'normal',
+        parseHTML: (el) => el.getAttribute('data-size') ?? SIZE_RE.exec(el.getAttribute('alt') ?? '')?.[1] ?? 'normal',
+        renderHTML: (a) => (a.size && a.size !== 'normal' ? { 'data-size': a.size } : {}),
+      },
+    };
+  },
+  addStorage() {
+    return {
+      markdown: {
+        serialize(state: { write(s: string): void; esc(s: string): string; closeBlock(n: PMNode): void }, node: PMNode) {
+          const alt = (node.attrs.alt ?? '') + (node.attrs.size && node.attrs.size !== 'normal' ? `|${node.attrs.size}` : '');
+          const src = String(node.attrs.src ?? '').replace(/[()]/g, '\\$&');
+          const title = node.attrs.title ? ` "${String(node.attrs.title).replace(/"/g, '\\"')}"` : '';
+          state.write(`![${state.esc(alt)}](${src}${title})`);
+          // A block image ends its block, like a paragraph (else the next block runs on).
+          if (node.isBlock) state.closeBlock(node);
+        },
+        parse: {},
+      },
+    };
+  },
   addNodeView() {
-    return ({ node }) => {
-      const dom = document.createElement('span');
-      dom.style.display = 'block';
+    return ({ node, editor, getPos }) => {
+      let cur = node;
+      const dom = document.createElement('figure');
+      dom.className = 'figure';
+      const media = document.createElement('div');
+      media.className = 'fig-media';
       const img = document.createElement('img');
-      dom.append(img);
+      img.draggable = false;
+      const tools = document.createElement('div');
+      tools.className = 'fig-tools';
+      tools.contentEditable = 'false';
+      const cap = document.createElement('input');
+      cap.className = 'fig-cap';
+      cap.type = 'text';
+      cap.placeholder = 'Add a caption';
+      cap.setAttribute('aria-label', 'Caption');
+      cap.spellcheck = true;
+      media.append(img, tools);
+      dom.append(media, cap);
+
+      const setAttrs = (patch: Record<string, unknown>) => {
+        const pos = typeof getPos === 'function' ? getPos() : undefined;
+        if (pos == null) return;
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...cur.attrs, ...patch }));
+      };
+      const sizeButtons = IMAGE_SIZES.map((s) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = s.label;
+        b.title = `${s.label} width`;
+        b.addEventListener('mousedown', (e) => e.preventDefault());
+        b.addEventListener('click', () => setAttrs({ size: s.id }));
+        return b;
+      });
+      const expand = document.createElement('button');
+      expand.type = 'button';
+      expand.className = 'fig-expand';
+      expand.title = 'View full screen';
+      expand.setAttribute('aria-label', 'View full screen');
+      expand.innerHTML = svg('maximize');
+      expand.addEventListener('mousedown', (e) => e.preventDefault());
+      expand.addEventListener('click', () => openLightbox(img.src, cur.attrs.title || cur.attrs.alt || ''));
+      tools.append(...sizeButtons, expand);
+      img.addEventListener('dblclick', () => img.src && openLightbox(img.src, cur.attrs.title || cur.attrs.alt || ''));
+
+      // The caption is a plain field: it writes the title attribute when you leave it or press Enter.
+      const commit = () => {
+        const v = cap.value.trim();
+        if (v !== (cur.attrs.title ?? '')) setAttrs({ title: v || null });
+      };
+      cap.addEventListener('change', commit);
+      cap.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          commit();
+          editor.commands.focus();
+        }
+      });
+
       let current = '';
       const render = (n: PMNode) => {
+        cur = n;
+        const size = (n.attrs.size as ImageSize) || 'normal';
+        dom.dataset.size = size;
+        sizeButtons.forEach((b, i) => b.classList.toggle('on', IMAGE_SIZES[i].id === size));
         img.alt = n.attrs.alt ?? '';
-        if (n.attrs.title) img.title = n.attrs.title;
+        if (document.activeElement !== cap) cap.value = n.attrs.title ?? '';
+        dom.classList.toggle('has-cap', !!n.attrs.title);
         const src: string = n.attrs.src ?? '';
         if (src === current) return;
         current = src;
@@ -131,10 +236,60 @@ export const LocalImage = Image.extend({
           render(n);
           return true;
         },
+        // The caption field and the width buttons handle their own events.
+        stopEvent: (e) => {
+          const t = e.target as Node;
+          return cap.contains(t) || tools.contains(t);
+        },
+        ignoreMutation: () => true,
       };
     };
   },
 }).configure({ inline: false, allowBase64: true });
+
+/** The image alone over a dimmed window; Escape, a click or the × closes it. */
+export function openLightbox(src: string, caption: string) {
+  if (!src) return;
+  const root = document.querySelector('.ed') ?? document.body;
+  const prev = document.activeElement as HTMLElement | null;
+  const close = () => {
+    box.remove();
+    document.removeEventListener('keydown', onKey, true);
+    prev?.focus?.();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
+  const box = document.createElement('div');
+  box.className = 'lightbox';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', caption || 'Image');
+  box.tabIndex = -1;
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = caption;
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'ib lightbox-x';
+  x.setAttribute('aria-label', 'Close');
+  x.title = 'Close (Esc)';
+  x.innerHTML = svg('x');
+  box.append(img, x);
+  if (caption) {
+    const c = document.createElement('div');
+    c.className = 'lightbox-cap';
+    c.textContent = caption;
+    box.append(c);
+  }
+  box.addEventListener('click', close);
+  root.append(box);
+  document.addEventListener('keydown', onKey, true);
+  box.focus();
+}
 
 // ── Find & replace ─────────────────────────────────────────────────────────
 interface Match {
@@ -301,12 +456,21 @@ export const FocusDim = Extension.create({
                 break;
               }
             }
+            // Fade every block that doesn't hold the caret as one piece, so its chrome
+            // (bullets, checkboxes, callout heads, table borders, diagram previews) fades
+            // with its text. Only the blocks around the caret are opened up, down to the
+            // paragraph you are in, which stays at full strength.
             const decos: Decoration[] = [];
-            state.doc.descendants((node, pos) => {
-              if (!node.isTextblock) return true;
-              if (pos !== current) decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'dim-block' }));
-              return false;
-            });
+            const walk = (parent: typeof state.doc, base: number) => {
+              parent.forEach((child, offset) => {
+                const pos = base + offset;
+                const end = pos + child.nodeSize;
+                if (current >= pos && current < end) {
+                  if (!child.isTextblock && !child.isLeaf) walk(child, pos + 1);
+                } else decos.push(Decoration.node(pos, end, { class: 'dim-block' }));
+              });
+            };
+            walk(state.doc, 0);
             return DecorationSet.create(state.doc, decos);
           },
         },

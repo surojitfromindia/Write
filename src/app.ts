@@ -8,13 +8,15 @@ import { api, bytesToBase64, errText, inTauri, type SessionLayout } from './lib/
 import { debounce, toast } from './lib/dom';
 import { keys } from './lib/platform';
 import { setImageResolver } from './lib/extensions';
+import { docMeta } from './lib/docmeta';
 import { freshState, getMarkdown, load, serializeDoc } from './lib/formats';
 import { headings, goToSection } from './lib/headings';
 import { LOCK_BYPASS } from './lib/lock';
-import { notes } from './lib/notes';
+import { library, safeName } from './lib/library';
+import { notes, stem } from './lib/notes';
 import { WELCOME_MD } from './lib/sample';
 import { getFlag, loadSettings, saveSettings, setFlag } from './lib/settings';
-import { fileName, formatOf, NEXT_LOOK, store, type Accent, type CaretStyle, type DocFont, type Format, type Look, type PageWidth, type Settings, type Snippet, type Theme } from './lib/state';
+import { fileName, formatOf, NEXT_LOOK, store, type Accent, type CaretStyle, type DocFont, type Format, type Grammar, type Look, type PageWidth, type Settings, type Snippet, type Theme, type CustomTag } from './lib/state';
 import { makeTab, samePath, type Tab } from './lib/tabs';
 import { win } from './lib/win';
 import { ask } from './components/Dialog';
@@ -22,6 +24,8 @@ import { closeMenus } from './components/Menu';
 
 const AUTOSAVE_MS = 1500;
 const RECOVERY_MS = 1000;
+/** A page is renamed after its title once typing has paused this long. */
+const RENAME_MS = 2500;
 const MIME_EXT: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -49,6 +53,7 @@ export interface Hooks {
   toggleSource(): void;
   openPalette(): void;
   openSettings(): void;
+  openHelp(): void;
   openLink(): void;
   openComment(): void;
   hideSelectionMenu(): void;
@@ -212,10 +217,14 @@ export class WriteApp {
       readability: s.readability,
       snippetsOn: s.snippetsOn,
       snippets: s.snippets,
+      customTags: s.customTags,
       pomodoro: s.pomodoro,
       pomoWork: s.pomoWork,
       pomoShort: s.pomoShort,
       pomoLong: s.pomoLong,
+      progressBar: s.progressBar,
+      grammar: s.grammar,
+      lineGlow: s.lineGlow,
     };
     saveSettings(settings);
     // Other windows follow theme, accent, zoom… changes.
@@ -322,8 +331,12 @@ export class WriteApp {
     this.persist();
   }
   /** One of the opt-in extras (slash menu, live blocks, repeated words, readability, snippets). */
-  setExtra(key: 'slashMenu' | 'liveBlocks' | 'repeatedWords' | 'readability' | 'snippetsOn' | 'pomodoro', on: boolean) {
+  setExtra(key: 'slashMenu' | 'liveBlocks' | 'repeatedWords' | 'readability' | 'snippetsOn' | 'pomodoro' | 'progressBar' | 'lineGlow', on: boolean) {
     store.set({ [key]: on });
+    this.persist();
+  }
+  setGrammar(grammar: Grammar) {
+    store.set({ grammar });
     this.persist();
   }
   /** Pomodoro lengths in minutes (1–180). */
@@ -332,8 +345,8 @@ export class WriteApp {
     store.set({ [key]: Math.min(180, Math.max(1, Math.round(minutes) || d)) });
     this.persist();
   }
-  setSnippets(snippets: Snippet[]) {
-    store.set({ snippets });
+  setSnippets(snippets: Snippet[], customTags?: CustomTag[]) {
+    store.set(customTags ? { snippets, customTags } : { snippets });
     this.persist();
   }
   setWordGoal(n: number) {
@@ -726,8 +739,9 @@ export class WriteApp {
   private saveSession = debounce(() => {
     if (win.label !== 'main') return; // the main window's tabs are the session
     const [a, b] = this.panes;
-    const list0 = a.tabs.filter((t) => t.path);
-    const list1 = this.split && b ? b.tabs.filter((t) => t.path) : [];
+    const kept = (t: Tab) => !!t.path && !t.fresh;
+    const list0 = a.tabs.filter(kept);
+    const list1 = this.split && b ? b.tabs.filter(kept) : [];
     const all = [...list0, ...list1];
     const active = Math.max(0, all.indexOf(this.active));
     // The split comes back only if both panes have files in them.
@@ -740,11 +754,21 @@ export class WriteApp {
 
   // ── Document helpers ────────────────────────────────────────────────────
   private deriveTitle(tab: Tab): string {
+    if (library.has(tab.path)) {
+      if (library.entryDate(tab.path)) return library.titleOf(tab.path!);
+      return this.firstLine(tab) || (/^Untitled( \d+)?$/.test(stem(tab.path!)) ? 'Untitled' : stem(tab.path!));
+    }
     const name = fileName(tab.path);
     if (name) return name.replace(/\.(md|markdown|txt|html?)$/i, '');
     const first = this.docOf(tab).firstChild;
     const text = first?.type.name === 'heading' ? first.textContent.trim() : '';
     return text || 'Untitled';
+  }
+
+  /** The text of a document's first block: a library page's title. */
+  private firstLine(tab: Tab): string {
+    const first = this.docOf(tab).firstChild;
+    return (first?.textContent ?? '').trim().slice(0, 120);
   }
 
   private refreshTitle(tab: Tab) {
@@ -784,12 +808,61 @@ export class WriteApp {
     this.recovery();
   }
 
+  /** Library documents always save themselves; other files when autosave is on. */
+  autosaves(tab: Tab): boolean {
+    return !!tab.path && (store.get().autosave || library.has(tab.path));
+  }
+
   private scheduleAutosave(tab: Tab = this.active) {
     clearTimeout(tab.autosaveTimer);
-    if (!store.get().autosave || !tab.path) return;
+    if (!this.autosaves(tab)) return;
     tab.autosaveTimer = window.setTimeout(() => {
-      if (store.get().autosave && tab.path && tab.dirty && !tab.saving && this.paneOf(tab)) void this.save(tab);
+      if (this.autosaves(tab) && tab.dirty && !tab.saving && this.paneOf(tab)) void this.save(tab);
     }, AUTOSAVE_MS);
+  }
+
+  /** Notebook pages and book chapters are named after their first line, once typing pauses. */
+  private scheduleRename(tab: Tab) {
+    clearTimeout(tab.renameTimer);
+    const c = library.collectionOf(tab.path);
+    if (!c || c.kind === 'journal') return;
+    tab.renameTimer = window.setTimeout(() => void this.renameAfterTitle(tab), RENAME_MS);
+  }
+
+  private async renameAfterTitle(tab: Tab) {
+    const from = tab.path;
+    if (!from || !this.paneOf(tab) || tab.fresh) return;
+    if (tab.dirty || tab.saving) return this.scheduleRename(tab);
+    const want = safeName(this.firstLine(tab));
+    const have = stem(from).toLowerCase();
+    // Already named after it, or "Title 2" because another page has that title.
+    if (!want || have === want.toLowerCase() || (have.startsWith(want.toLowerCase() + ' ') && /^\d+$/.test(have.slice(want.length + 1)))) return;
+    try {
+      const to = await api.renameEntry(from, want);
+      if (to === from) return;
+      this.retarget(from, to);
+      if (inTauri) void emit('library-renamed', { from: win.label, before: from, after: to }).catch(() => {});
+      void library.refresh();
+      notes.refreshSoon(100);
+    } catch {
+      // Not worth interrupting the writer; the file keeps its old name.
+    }
+  }
+
+  /** A file or folder was renamed: tabs (and pins) inside it follow. */
+  retarget(from: string, to: string) {
+    const f = from.replace(/[\\/]+$/, '');
+    for (const t of this.allTabs()) {
+      if (!t.path) continue;
+      let next: string | null = null;
+      if (samePath(t.path, f)) next = to;
+      else if (t.path.toLowerCase().startsWith(f.toLowerCase()) && /[\\/]/.test(t.path[f.length])) next = to + t.path.slice(f.length);
+      if (!next) continue;
+      if (notes.isPinned(t.path)) void api.setPinned(t.path, false).then(() => api.setPinned(next!, true)).then((p) => (notes.pins = p)).catch(() => {});
+      this.setTab(t, { path: next });
+      this.refreshTitle(t);
+    }
+    docMeta.move(from, to);
   }
 
   /** One recovery file holding a draft of every unsaved tab. */
@@ -816,7 +889,7 @@ export class WriteApp {
   /** Returns true when it is fine to close the tab. */
   async confirmDiscard(tab: Tab = this.active): Promise<boolean> {
     if (!tab.dirty) return true;
-    if (store.get().autosave && tab.path) return this.save(tab);
+    if (this.autosaves(tab)) return this.save(tab);
     const choice = await this.saveChoice(tab.title);
     if (choice === 'save') return this.save(tab);
     return choice === 'discard';
@@ -825,9 +898,7 @@ export class WriteApp {
   /** Before the window closes: one prompt for every unsaved tab. */
   private async confirmCloseAll(): Promise<boolean> {
     // Tabs that autosave just get saved.
-    if (store.get().autosave) {
-      for (const t of this.allTabs().filter((t) => t.dirty && t.path)) await this.save(t);
-    }
+    for (const t of this.allTabs().filter((t) => t.dirty && this.autosaves(t))) await this.save(t);
     const dirty = this.allTabs().filter((t) => t.dirty);
     if (!dirty.length) return true;
     if (dirty.length === 1) {
@@ -899,6 +970,25 @@ export class WriteApp {
     this.editor.commands.focus('start');
   }
 
+  /**
+   * Opens a library entry that isn't on disk yet, filled with `doc`. It stays unwritten
+   * (and out of the session) until the first edit saves it.
+   */
+  async openFresh(path: string, doc: JSONContent, caret: 'start' | 'end') {
+    const existing = this.allTabs().find((t) => samePath(t.path, path));
+    if (existing) {
+      await this.activate(existing);
+      this.editor.commands.focus();
+      return;
+    }
+    const tab = this.isBlank(this.active) ? this.active : this.addTab();
+    tab.state = tab.state ?? freshState(this.editor);
+    tab.fresh = true;
+    await this.activate(tab);
+    this.loadContent(tab, doc, 'md', path);
+    this.editor.commands.focus(caret);
+  }
+
   async save(tab: Tab = this.active): Promise<boolean> {
     if (!tab.path) return this.saveAs(tab);
     return this.writeTo(tab, tab.path);
@@ -916,7 +1006,9 @@ export class WriteApp {
       }
       const other = this.allTabs().find((t) => t !== tab && samePath(t.path, path));
       if (other) await this.closeTab(other, false);
+      const wasDraft = !tab.path;
       this.setTab(tab, { path, format: formatOf(path) });
+      if (wasDraft) docMeta.saved(`draft:${tab.id}`, path);
       tab.imageCache.clear();
       return await this.writeTo(tab, path);
     } catch (e) {
@@ -936,7 +1028,12 @@ export class WriteApp {
       api.snapshotVersion(path, contents).catch(() => {});
       // Only clean if nothing changed while we were writing.
       const unchanged = this.docOf(tab).eq(version);
+      if (tab.fresh) {
+        tab.fresh = false;
+        void library.refresh();
+      }
       this.setTab(tab, { saving: false, dirty: !unchanged });
+      this.scheduleRename(tab);
       this.refreshTitle(tab);
       // Links, backlinks and tags follow what was just saved.
       if (notes.inFolder(path)) notes.refreshSoon();
@@ -1036,8 +1133,8 @@ export class WriteApp {
   }
 
   /** Starts a document from a template: in this tab if it is empty, else in a new one. */
-  async useTemplate(markdown: string) {
-    if (!this.isBlank(this.active)) await this.newTab();
+  async useTemplate(markdown: string, newTab = false) {
+    if (newTab || !this.isBlank(this.active)) await this.newTab();
     this.editor.chain().setMeta(LOCK_BYPASS, true).setContent(markdown, true).run();
     this.editor.commands.focus('start');
     this.docArea.scrollTop = 0;
@@ -1115,6 +1212,9 @@ export class WriteApp {
   async start() {
     if (inTauri) {
       win.listen<string>('open-file', (p) => void this.openPath(p).catch(() => {}))?.catch(() => {});
+      listen<{ from: string; before: string; after: string }>('library-renamed', (e) => {
+        if (e.payload.from !== win.label) this.retarget(e.payload.before, e.payload.after);
+      }).catch(() => {});
       listen<{ from: string; settings: Settings }>('settings-changed', (e) => {
         if (e.payload.from !== win.label) this.applySettings(e.payload.settings);
       }).catch(() => {});
@@ -1166,12 +1266,17 @@ export class WriteApp {
     }
     let opened = this.tabs.some((t) => t.path);
     if (initial) opened = await this.openPath(initial).then(() => true, () => opened);
+    const welcomed = await getFlag('welcomed');
+    if (!opened && !rec && welcomed && library.defaultJournal()) {
+      // The library comes first: a new day's page in the journal.
+      await library.openToday(this);
+      opened = !!this.active.path;
+    }
     if (!opened && !rec) {
       const recent = await api.recentFiles().catch(() => [] as string[]);
       if (recent[0]) opened = await this.openPath(recent[0]).then(() => true, () => false);
     }
     if (!opened && !rec) {
-      const welcomed = await getFlag('welcomed');
       this.active.state = this.editor.state;
       this.loadContent(this.active, welcomed ? '' : WELCOME_MD, 'md', null);
       if (!welcomed) {
@@ -1183,6 +1288,11 @@ export class WriteApp {
     if (this.tabs.length > 1) for (const t of [...this.tabs]) if (t !== this.active && !t.path && this.isBlank(t)) this.tabs.splice(this.tabs.indexOf(t), 1);
     this.emitTabs();
 
+    // The first run with the library: show it.
+    if (library.root && !(await getFlag('libraryIntro'))) {
+      setFlag('libraryIntro', true);
+      this.toggleSidebar(true);
+    }
     if (rec) await this.offerRecovery(rec);
   }
 
@@ -1214,6 +1324,8 @@ export class WriteApp {
       return;
     }
     for (const d of drafts) {
+      // A new library entry may never have been written: let it be saved again.
+      if (d.path && library.has(d.path)) await api.allowLibraryPath(d.path).catch(() => {});
       let tab = d.path ? this.allTabs().find((t) => samePath(t.path, d.path)) : undefined;
       if (!tab) tab = this.isBlank(this.active) ? this.active : this.addTab({}, this.tabs[this.tabs.length - 1]);
       tab.state = tab.state ?? freshState(this.editor);

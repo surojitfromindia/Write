@@ -1,4 +1,7 @@
-// Starter documents for the template picker. {{date}} becomes today's date.
+// Starter documents for the template picker. {{date}}, {{title}} and the user's
+// custom tags ({{name}}) are filled when the template is used.
+import { fillTemplateTags } from './placeholders';
+
 export interface Template {
   id: string;
   name: string;
@@ -201,6 +204,5 @@ What is the situation, and what forces are at play?
 ];
 
 export function fillTemplate(t: Template): string {
-  const date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  return t.markdown.replaceAll('{{date}}', date);
+  return fillTemplateTags(t.markdown);
 }

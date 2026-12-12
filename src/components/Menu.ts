@@ -12,6 +12,8 @@ export type MenuItem =
       disabled?: boolean;
       title?: string;
       run?: () => void;
+      /** Adds a × at the end of the row (also Delete/Backspace on it); the menu closes first. */
+      remove?: { label: string; run: () => void };
     }
   | { sep: true }
   | { head: string };
@@ -69,8 +71,32 @@ export function openMenu(
       it.icon ? h('span', { html: svg(it.icon), style: 'display:flex' }) : null,
       h('span', { class: 'lbl' }, it.label),
       it.kbd ? h('span', { class: 'kb' }, it.kbd) : null,
+      it.remove
+        ? h('span', {
+            class: 'mx',
+            'aria-hidden': 'true',
+            title: it.remove.label,
+            html: svg('x'),
+            onclick: (e: Event) => {
+              e.stopPropagation();
+              close(false);
+              it.remove!.run();
+            },
+          })
+        : null,
       role === 'listbox' ? h('span', { class: 'chk', html: it.selected ? svg('check') : '' }) : null,
     );
+    if (it.remove) {
+      const rm = it.remove;
+      b.setAttribute('aria-description', `${rm.label}: Delete`);
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+        e.preventDefault();
+        e.stopPropagation();
+        close(false);
+        rm.run();
+      });
+    }
     buttons.push(b);
     menu.append(b);
   }
@@ -87,7 +113,10 @@ export function openMenu(
   if (top + mh > window.innerHeight - 8) {
     const below = window.innerHeight - 8 - top;
     const above = r.top - 4 - 8;
-    if (above > below) top = Math.max(8, r.top - mh - 4);
+    if (above > below) {
+      top = Math.max(8, r.top - mh - 4);
+      menu.classList.add('up'); // rises into place instead of dropping
+    }
     // Whichever side it opens on, never run off the window: scroll instead.
     menu.style.maxHeight = Math.max(below, above, 120) + 'px';
   }

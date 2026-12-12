@@ -44,6 +44,51 @@ export async function renderMath(el: HTMLElement, tex: string, display: boolean)
   }
 }
 
+/** Mermaid's "base" theme fed from the current look's tokens, so diagrams match the page:
+ *  flat surface boxes, hairline borders, the look's ink for text and lines. */
+function mermaidColours(): Record<string, string | boolean> {
+  const cs = getComputedStyle(document.querySelector('.ed') ?? document.documentElement);
+  const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+  const surface = v('--surface', '#ffffff');
+  const subtle = v('--subtle', '#fafbfd');
+  const ink = v('--ink', '#2b3558');
+  const ink2 = v('--ink2', '#596280');
+  const line2 = v('--line2', '#c5cbd8');
+  const tint = v('--brand-tint', subtle);
+  const dark = cs.getPropertyValue('color-scheme').trim() === 'dark';
+  return {
+    darkMode: dark,
+    background: v('--paper', surface),
+    fontSize: '14px',
+    primaryColor: surface,
+    primaryBorderColor: line2,
+    primaryTextColor: ink,
+    secondaryColor: subtle,
+    secondaryBorderColor: line2,
+    secondaryTextColor: ink,
+    tertiaryColor: tint,
+    tertiaryBorderColor: line2,
+    tertiaryTextColor: ink,
+    mainBkg: surface,
+    nodeBorder: line2,
+    nodeTextColor: ink,
+    textColor: ink,
+    lineColor: ink2,
+    clusterBkg: subtle,
+    clusterBorder: line2,
+    edgeLabelBackground: surface,
+    titleColor: ink,
+    noteBkgColor: tint,
+    noteBorderColor: line2,
+    noteTextColor: ink,
+    actorBkg: surface,
+    actorBorder: line2,
+    actorTextColor: ink,
+    signalColor: ink2,
+    signalTextColor: ink,
+  };
+}
+
 /** Draws a Mermaid diagram into `el`. Resolves to false (and shows the error) when the syntax is invalid. */
 export async function renderMermaid(el: HTMLElement, source: string): Promise<boolean> {
   if (!source.trim()) {
@@ -53,10 +98,10 @@ export async function renderMermaid(el: HTMLElement, source: string): Promise<bo
   }
   try {
     const mermaid = await loadMermaid();
-    const look = store.get().look;
+    const look = `${store.get().look}:${store.get().accent}`;
     if (look !== mermaidLook) {
       mermaidLook = look;
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: look === 'dark' ? 'dark' : 'neutral', fontFamily: 'inherit' });
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: mermaidColours(), fontFamily: 'inherit', flowchart: { curve: 'linear' } });
     }
     await mermaid.parse(source);
     const id = `mmd-${++uid}`;
@@ -80,5 +125,6 @@ export function onRenderRefresh(fn: () => void): () => void {
   return () => refreshers.delete(fn);
 }
 store.on((_s, c) => {
-  if (c.has('liveBlocks') || c.has('look')) for (const fn of refreshers) fn();
+  // Next frame: the look's classes (and so its colour tokens) are on the page by then.
+  if (c.has('liveBlocks') || c.has('look') || c.has('accent')) requestAnimationFrame(() => refreshers.forEach((fn) => fn()));
 });

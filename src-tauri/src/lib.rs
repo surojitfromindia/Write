@@ -1,4 +1,6 @@
 mod files;
+mod library;
+mod links;
 mod notes;
 mod recent;
 mod search;
@@ -215,6 +217,7 @@ pub fn run() {
         .manage(files::Allowed::default())
         .manage(files::Pending::default())
         .manage(search::Folders::default())
+        .manage(library::Library::default())
         .manage(window_state::Tracker::default())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -284,6 +287,20 @@ pub fn run() {
             notes::close_folder,
             notes::scan_folder,
             notes::create_note,
+            links::fetch_page,
+            links::fetch_icon,
+            links::open_url,
+            library::library_root,
+            library::list_collections,
+            library::create_collection,
+            library::rename_collection,
+            library::journal_path,
+            library::new_entry_path,
+            library::rename_entry,
+            library::set_book_order,
+            library::trash,
+            library::reveal_in_library,
+            library::allow_library_path,
             versions::snapshot_version,
             versions::list_versions,
             versions::read_version,

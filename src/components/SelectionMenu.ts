@@ -4,8 +4,6 @@ import { TextSelection } from '@tiptap/pm/state';
 import type { WriteApp } from '../app';
 import { h, setPressed } from '../lib/dom';
 import { svg, type IconName } from '../lib/icons';
-import { isMenuOpen, openMenu, type MenuItem } from './Menu';
-import { BLOCKS, currentBlock } from './Toolbar';
 
 const GAP = 8;
 
@@ -59,38 +57,10 @@ export function SelectionMenu(app: WriteApp) {
     return b;
   };
 
-  // Text style (Normal text / Heading 1–3 / Quote / Code) dropdown.
-  const blockLabel = h('span', { class: 'dd-label' }, 'Normal text');
-  const blockBtn = h(
-    'button',
-    { class: 'ib dd block', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': 'Text style', title: 'Text style' },
-    blockLabel,
-    h('span', { html: svg('chevronDown'), style: 'display:flex' }),
-  );
-  blockBtn.addEventListener('click', () => {
-    const cur = currentBlock(ed());
-    const items: MenuItem[] = BLOCKS.map((b) => ({
-      label: b.label,
-      cls: b.cls,
-      kbd: b.kbd,
-      selected: b.kind === cur,
-      run: () => app.setBlock(b.kind),
-    }));
-    openMenu(blockBtn, items, { label: 'Text style', role: 'listbox', minWidth: 240 });
-  });
-  // When the dropdown closes (Esc) focus comes back here: hand it to the editor.
-  blockBtn.addEventListener('focus', () => {
-    if (!isMenuOpen()) ed().commands.focus();
-  });
-  const syncBlock = () => {
-    blockLabel.textContent = BLOCKS.find((b) => b.kind === currentBlock(ed()))?.label ?? 'Normal text';
-  };
-
   const el = h(
     'div',
+    // Marks only: the text style dropdown is on the dock just below, so it isn't repeated here.
     { class: 'pop selmenu', role: 'toolbar', 'aria-label': 'Selection formatting', hidden: true },
-    blockBtn,
-    h('span', { class: 'sep', 'aria-hidden': 'true' }),
     btn('bold', 'Bold', 'Ctrl+B', 'bold', () => ed().chain().focus().toggleBold().run()),
     btn('italic', 'Italic', 'Ctrl+I', 'italic', () => ed().chain().focus().toggleItalic().run()),
     btn('underline', 'Underline', 'Ctrl+U', 'underline', () => ed().chain().focus().toggleUnderline().run()),
@@ -132,7 +102,6 @@ export function SelectionMenu(app: WriteApp) {
     if (dismissed && dismissed !== selKey()) dismissed = null;
     if (form || dismissed || pointerDown || !eligible()) return hide();
     for (const [b, m] of marks) setPressed(b, ed().isActive(m));
-    syncBlock();
     el.hidden = false;
     place(app, el);
   };
@@ -274,8 +243,7 @@ export function SelectionMenu(app: WriteApp) {
       hide();
       closeForm();
     },
-    // Stay up while the text style dropdown (which takes focus) is open.
-    onBlur: () => setTimeout(() => !ed().isFocused && blockBtn.getAttribute('aria-expanded') !== 'true' && hide(), 0),
+    onBlur: () => setTimeout(() => !ed().isFocused && hide(), 0),
     openLink,
     openComment,
   };

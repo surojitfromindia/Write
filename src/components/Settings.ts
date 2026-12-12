@@ -2,7 +2,7 @@
 import type { WriteApp } from '../app';
 import { h } from '../lib/dom';
 import { svg, type IconName } from '../lib/icons';
-import { store, type Accent, type CaretStyle, type DocFont, type PageWidth, type Theme } from '../lib/state';
+import { store, type Accent, type CaretStyle, type DocFont, type Grammar, type PageWidth, type Theme } from '../lib/state';
 import { closeButton, modal } from './Dialog';
 import { openSnippets } from './Snippets';
 
@@ -138,6 +138,31 @@ export function openSettings(app: WriteApp) {
       const reading = toggle(s.readability, (v) => app.setExtra('readability', v));
       const expander = toggle(s.snippetsOn, (v) => app.setExtra('snippetsOn', v));
       const pomo = toggle(s.pomodoro, (v) => app.setExtra('pomodoro', v));
+      const progressBar = toggle(s.progressBar, (v) => app.setExtra('progressBar', v));
+      const lineGlow = toggle(s.lineGlow, (v) => app.setExtra('lineGlow', v));
+      // Grammar colouring: a switch plus which words to tint (remembered while off).
+      let lastGrammar: Exclude<Grammar, 'off'> = s.grammar === 'off' ? 'adverbs' : s.grammar;
+      const grammarPick = h(
+        'select',
+        { class: 'field grammar-pick', 'aria-label': 'Words to colour', disabled: s.grammar === 'off' },
+        (
+          [
+            ['adverbs', 'Adverbs'],
+            ['adjectives', 'Adjectives'],
+            ['verbs', 'Verbs'],
+            ['fillers', 'Filler words'],
+            ['all', 'All four'],
+          ] as const
+        ).map(([v, l]) => h('option', { value: v, selected: v === lastGrammar }, l)),
+      );
+      const grammar = toggle(s.grammar !== 'off', (v) => {
+        app.setGrammar(v ? lastGrammar : 'off');
+        grammarPick.disabled = !v;
+      });
+      grammarPick.addEventListener('change', () => {
+        lastGrammar = grammarPick.value as Exclude<Grammar, 'off'>;
+        if (grammar.checked) app.setGrammar(lastGrammar);
+      });
       const minutes = (key: 'pomoWork' | 'pomoShort' | 'pomoLong', label: string) => {
         const input = h('input', { type: 'number', class: 'field', min: '1', max: '180', step: '1', inputmode: 'numeric', value: String(s[key]), 'aria-label': `${label} length in minutes` });
         input.addEventListener('change', () => {
@@ -160,6 +185,13 @@ export function openSettings(app: WriteApp) {
       });
       goal.addEventListener('change', () => app.setWordGoal(Number(goal.value)));
 
+      const accentName = h('span', { class: 'legend-value' }, ACCENTS.find((a) => a.id === s.accent)?.label ?? '');
+      const accentLegend = h('legend', {}, 'Accent', accentName);
+
+      // Pomodoro lengths live under their own toggle and only show while it is on.
+      const lens = h('div', { class: 'pomo-lens', role: 'group', 'aria-label': 'Pomodoro lengths in minutes', hidden: !s.pomodoro }, minutes('pomoWork', 'min focus'), minutes('pomoShort', 'min short break'), minutes('pomoLong', 'min long break'));
+      pomo.addEventListener('change', () => (lens.hidden = !pomo.checked));
+
       const general = h(
         'div',
         { class: 'settings-cols' },
@@ -171,14 +203,19 @@ export function openSettings(app: WriteApp) {
           h(
             'fieldset',
             {},
-            h('legend', {}, 'Accent'),
+            accentLegend,
+            // Dots only (the name is in the legend and the tooltip), so all five sit on one row.
             h(
               'div',
               { class: 'swatches' },
               ACCENTS.map((a) => {
-                const input = h('input', { type: 'radio', name, value: a.id, checked: a.id === s.accent });
-                input.addEventListener('change', () => input.checked && app.setAccent(a.id));
-                return h('label', {}, input, h('span', { class: 'dot', style: `background:var(--sw-${a.id})`, 'aria-hidden': 'true' }), a.label);
+                const input = h('input', { type: 'radio', name, value: a.id, checked: a.id === s.accent, 'aria-label': a.label });
+                input.addEventListener('change', () => {
+                  if (!input.checked) return;
+                  app.setAccent(a.id);
+                  accentName.textContent = a.label;
+                });
+                return h('label', { title: a.label }, input, h('span', { class: 'dot', style: `background:var(--sw-${a.id})`, 'aria-hidden': 'true' }));
               }),
             ),
           ),
@@ -222,10 +259,11 @@ export function openSettings(app: WriteApp) {
             row(spell, 'Check spelling', 'Underlines misspelled words as you type.'),
             row(typewriter, 'Typewriter mode', 'Keeps the line you are writing near the middle of the window.'),
             row(dim, 'Dim other paragraphs', 'In focus mode, fades everything except the paragraph you are in.'),
+            row(progressBar, 'Reading progress', 'A thin line along the top of the page that fills as you scroll.'),
             h(
               'label',
               { class: 'toggle', for: goal.id },
-              h('span', {}, 'Word goal', h('small', {}, 'Shows progress in the status bar. Leave empty for none.')),
+              h('span', {}, 'Word goal', h('small', {}, 'Shows progress beside the word count. Leave empty for none.')),
               goal,
             ),
           ),
@@ -243,15 +281,21 @@ export function openSettings(app: WriteApp) {
           row(slash, 'Slash menu', 'Type / at the start of a line to insert headings, tables, callouts and more.'),
           row(live, 'Live math and diagrams', 'Draws $formulas$ and Mermaid diagrams under their code blocks.'),
           row(repeats, 'Highlight repeated words', 'Underlines a word that repeats close by, like “the the”.'),
-          row(reading, 'Reading level', 'Shows a Flesch score in the status bar.'),
+          h(
+            'div',
+            { class: 'pomo-cell' },
+            row(grammar, 'Grammar colouring', 'Tints one kind of word so you can see how often you use it. English, and a close guess rather than a full parse.'),
+            h('div', { class: 'pomo-lens' }, grammarPick),
+          ),
+          row(lineGlow, 'Highlight the current line', 'A soft band behind the line you are typing on.'),
+          row(reading, 'Reading level', 'Adds a Flesch score to the document details. Click the word count to see it.'),
           row(
             expander,
             'Text expander',
-            'Type a trigger like ;date, then Space or Tab.',
+            'Type a trigger like ;date, then Space or Tab. Snippets can use tags like {date}, {cursor} or your own {name}.',
             h('button', { type: 'button', class: 'linkish', onclick: (e: Event) => (e.preventDefault(), openSnippets(app)) }, 'Edit snippets…'),
           ),
-          row(pomo, 'Focus timer (Pomodoro)', 'A countdown in the status bar: focus, then a break. Every fourth break is long.'),
-          h('div', { class: 'pomo-lens', role: 'group', 'aria-label': 'Pomodoro lengths in minutes' }, minutes('pomoWork', 'min focus'), minutes('pomoShort', 'min short break'), minutes('pomoLong', 'min long break')),
+          h('div', { class: 'pomo-cell' }, row(pomo, 'Focus timer (Pomodoro)', 'A countdown in the status bar: focus, then a break. Every fourth break is long.'), lens),
         ),
       );
 

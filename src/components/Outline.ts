@@ -3,6 +3,36 @@ import type { WriteApp } from '../app';
 import { debounce, h } from '../lib/dom';
 import { activeSection, goToSection, headings as collectHeadings, type Section as Heading } from '../lib/headings';
 import { notes, stem, type Backlink } from '../lib/notes';
+import { emptyState } from '../lib/empty';
+
+/** Counts launches (once per window); the shortcut hints show for the first few only. */
+const HINT_LAUNCHES = 5;
+function showHints(): boolean {
+  try {
+    const n = Number(localStorage.getItem('write.launches') ?? '0') + 1;
+    localStorage.setItem('write.launches', String(n));
+    return n <= HINT_LAUNCHES;
+  } catch {
+    return false;
+  }
+}
+
+/** Words under each heading, down to the next heading of the same or a higher level. */
+function sectionWords(app: WriteApp, list: Heading[]): number[] {
+  const blocks: { pos: number; level: number; words: number }[] = [];
+  app.editor.state.doc.forEach((node, pos) => {
+    const level = node.type.name === 'heading' ? node.attrs.level : 0;
+    const words = level ? 0 : (node.textBetween(0, node.content.size, ' ', ' ').match(/\S+/g)?.length ?? 0);
+    blocks.push({ pos, level, words });
+  });
+  return list.map((hd) => {
+    const i = blocks.findIndex((b) => b.pos === hd.pos);
+    let n = 0;
+    for (let j = i + 1; j < blocks.length && !(blocks[j].level && blocks[j].level <= hd.level); j++) n += blocks[j].words;
+    return n;
+  });
+}
+const short = (n: number) => (n < 1000 ? String(n) : (n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, '') + 'k');
 
 export function Outline(app: WriteApp) {
   const count = h('span', { class: 'count' }, '0');
@@ -23,25 +53,28 @@ export function Outline(app: WriteApp) {
     nav,
     backlinks,
     h('div', { class: 'spacer' }),
-    h(
-      'div',
-      { class: 'hints' },
-      h('span', {}, 'Shortcuts'),
-      h('span', {}, h('kbd', {}, 'Ctrl'), ' ', h('kbd', {}, '/'), ' all commands'),
-      h('span', {}, h('kbd', {}, 'F11'), ' focus mode'),
-    ),
+    // A nudge for new users only: gone after the first few launches.
+    showHints()
+      ? h(
+          'div',
+          { class: 'hints' },
+          h('span', {}, 'All commands', h('kbd', {}, 'Ctrl+/')),
+          h('span', {}, 'Focus mode', h('kbd', {}, 'F11')),
+        )
+      : null,
   );
 
   let headings: Heading[] = [];
   let links: HTMLAnchorElement[] = [];
-  let sig = '';
+  let sig = '\u0000'; // never a real signature, so the first render (even an empty one) runs
 
   const collect = () => collectHeadings(app);
   const go = (hd: Heading) => goToSection(app, hd);
 
   const render = () => {
     const next = collect();
-    const nextSig = next.map((x) => `${x.level}:${x.pos}:${x.text}`).join('|');
+    const counts = sectionWords(app, next);
+    const nextSig = next.map((x, i) => `${x.level}:${x.pos}:${x.text}:${counts[i]}`).join('|');
     if (nextSig === sig) return;
     sig = nextSig;
     headings = next;
@@ -49,7 +82,7 @@ export function Outline(app: WriteApp) {
     nav.replaceChildren();
     links = [];
     if (!headings.length) {
-      nav.append(h('p', { class: 'empty' }, 'Headings you add appear here.'));
+      nav.append(emptyState('outline', 'Headings you add appear here.'));
       return;
     }
     let group: HTMLElement | null = null;
@@ -64,12 +97,14 @@ export function Outline(app: WriteApp) {
         },
       });
       links[i] = a;
+      const wc = h('span', { class: 'wc', title: `${counts[i].toLocaleString()} words in this section` }, counts[i] ? short(counts[i]) : '');
+      a.title = `${hd.text} · ${counts[i].toLocaleString()} ${counts[i] === 1 ? 'word' : 'words'}`;
       if (hd.level === 1) {
-        a.textContent = hd.text;
+        a.append(h('span', { class: 't' }, hd.text), wc);
         nav.append(a);
         group = null;
       } else {
-        a.append(h('span', { class: 'tick', 'aria-hidden': 'true' }), h('span', { class: 't' }, hd.text));
+        a.append(h('span', { class: 'tick', 'aria-hidden': 'true' }), h('span', { class: 't' }, hd.text), wc);
         if (!group) {
           group = h('div', { class: 'group' });
           nav.append(group);
@@ -117,7 +152,7 @@ export function Outline(app: WriteApp) {
     linkCount.textContent = String(list.length);
     linkList.replaceChildren();
     if (!list.length) {
-      linkList.append(h('p', { class: 'empty' }, notes.loading ? 'Reading the folder…' : `No notes link here yet. Type [[${stem(me!)}]] in another note.`));
+      linkList.append(emptyState('links', notes.loading ? 'Reading the folder…' : `No notes link here yet. Type [[${stem(me!)}]] in another note.`));
       return;
     }
     for (const b of list) {
@@ -150,7 +185,7 @@ export function Outline(app: WriteApp) {
   return {
     el,
     update: () => {
-      if (!sig) render();
+      if (!sig || sig === '\u0000') render();
       else refresh();
       renderLinks();
     },

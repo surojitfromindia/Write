@@ -12,10 +12,19 @@ export type PageWidth = 'page' | 'full';
 /** 'line' = the usual thin bar; 'underscore' = a bar under the character. */
 export type CaretStyle = 'line' | 'underscore';
 
+/** Which parts of speech the grammar colouring tints. */
+export type Grammar = 'off' | 'adverbs' | 'adjectives' | 'verbs' | 'fillers' | 'all';
+
 /** A text-expander entry: typing `trigger` then Space or Tab writes `text`. */
 export interface Snippet {
   trigger: string;
   text: string;
+}
+
+/** A user-defined replacement tag: {name} in a snippet (or {{name}} in a template) becomes `value`. */
+export interface CustomTag {
+  name: string;
+  value: string;
 }
 
 export interface Settings {
@@ -36,6 +45,8 @@ export interface Settings {
   dimOthers: boolean;
   /** Shows the folder sidebar while a folder is open. */
   sidebar: boolean;
+  /** A thin bar along the top of the page that fills as you scroll. */
+  progressBar: boolean;
   // ── Extras (all off by default) ──
   /** Typing "/" at the start of a line opens a menu of blocks. */
   slashMenu: boolean;
@@ -48,12 +59,18 @@ export interface Settings {
   /** Expands snippet triggers as you type. */
   snippetsOn: boolean;
   snippets: Snippet[];
+  /** The user's own replacement tags, filled in snippets and templates. */
+  customTags: CustomTag[];
   /** Shows a Pomodoro focus timer in the status bar. */
   pomodoro: boolean;
   /** Pomodoro lengths, in minutes. */
   pomoWork: number;
   pomoShort: number;
   pomoLong: number;
+  /** Tints adverbs, adjectives, verbs or filler words. */
+  grammar: Grammar;
+  /** A soft band behind the line you are typing on. */
+  lineGlow: boolean;
 }
 
 export interface AppState extends Settings {
@@ -84,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   typewriter: false,
   dimOthers: false,
   sidebar: true,
+  progressBar: true,
   slashMenu: false,
   liveBlocks: false,
   repeatedWords: false,
@@ -94,10 +112,13 @@ export const DEFAULT_SETTINGS: Settings = {
     { trigger: ';time', text: '{time}' },
     { trigger: ';shrug', text: '¯\\_(ツ)_/¯' },
   ],
+  customTags: [],
   pomodoro: false,
   pomoWork: 25,
   pomoShort: 5,
   pomoLong: 15,
+  grammar: 'off',
+  lineGlow: false,
 };
 
 class Store {

@@ -17,6 +17,8 @@ import { createLowlight } from 'lowlight';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { renderMath, renderMermaid, onRenderRefresh } from './render';
 import { store } from './state';
+import { svg } from './icons';
+import { openMenu } from '../components/Menu';
 
 // "math" and "mermaid" blocks hold source for the live preview; they get no syntax colours.
 const plain = (name: string) => () => ({ name, contains: [] });
@@ -75,12 +77,20 @@ export const CodeBlock = CodeBlockLowlight.extend({
     return ({ node, getPos, editor }) => {
       const dom = document.createElement('div');
       dom.className = 'code-block';
-      const select = document.createElement('select');
+      // Language picker: the app's own dropdown, not a native <select>, so it looks like every other menu.
+      const select = document.createElement('button');
+      select.type = 'button';
       select.className = 'code-lang';
       select.contentEditable = 'false';
-      select.setAttribute('aria-label', 'Code language');
       select.tabIndex = -1;
-      for (const [id, label] of LANGUAGES) select.add(new Option(label, id));
+      select.setAttribute('aria-haspopup', 'listbox');
+      select.setAttribute('aria-expanded', 'false');
+      const langLabel = document.createElement('span');
+      const chev = document.createElement('span');
+      chev.className = 'code-lang-chev';
+      chev.innerHTML = svg('chevronDown');
+      select.append(langLabel, chev);
+      let value = '';
       const pre = document.createElement('pre');
       const code = document.createElement('code');
       pre.append(code);
@@ -94,8 +104,10 @@ export const CodeBlock = CodeBlockLowlight.extend({
       let current = node;
       const sync = () => {
         const lang = canonical(current.attrs.language);
-        if (lang && ![...select.options].some((o) => o.value === lang)) select.add(new Option(lang, lang));
-        select.value = lang;
+        value = lang;
+        const name = LANGUAGES.find(([id]) => id === lang)?.[1] ?? lang;
+        langLabel.textContent = name;
+        select.setAttribute('aria-label', `Code language: ${name}`);
         code.className = lang ? `language-${lang}` : '';
       };
       sync();
@@ -111,7 +123,7 @@ export const CodeBlock = CodeBlockLowlight.extend({
           return;
         }
         const src = current.textContent;
-        const key = `${lang}\n${store.get().look}\n${src}`;
+        const key = `${lang}\n${store.get().look}:${store.get().accent}\n${src}`;
         if (key === last) return;
         last = key;
         preview.hidden = false;
@@ -135,18 +147,30 @@ export const CodeBlock = CodeBlockLowlight.extend({
         last = '';
         draw();
       });
-      select.addEventListener('mousedown', (e) => e.stopPropagation());
-      select.addEventListener('change', () => {
+      const setLanguage = (lang: string) => {
         const pos = typeof getPos === 'function' ? getPos() : undefined;
         if (pos == null || !editor.isEditable) return;
         editor
           .chain()
           .command(({ tr }) => {
-            tr.setNodeMarkup(pos, undefined, { ...current.attrs, language: select.value || null });
+            tr.setNodeMarkup(pos, undefined, { ...current.attrs, language: lang || null });
             return true;
           })
           .focus(pos + 1)
           .run();
+      };
+      select.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        e.preventDefault(); // keep the caret where it is
+      });
+      select.addEventListener('click', () => {
+        const known = LANGUAGES.some(([id]) => id === value);
+        const list: [string, string][] = known || !value ? LANGUAGES : [...LANGUAGES, [value, value]];
+        openMenu(
+          select,
+          list.map(([id, label]) => ({ label, selected: id === value, run: () => setLanguage(id) })),
+          { label: 'Code language', role: 'listbox', align: 'end', minWidth: 180 },
+        );
       });
       return {
         dom,
@@ -162,7 +186,7 @@ export const CodeBlock = CodeBlockLowlight.extend({
           clearTimeout(timer);
           off();
         },
-        stopEvent: (e) => e.target === select,
+        stopEvent: (e) => select.contains(e.target as Node),
         ignoreMutation: (m) => m.target === select || select.contains(m.target as Node) || preview.contains(m.target as Node),
       };
     };

@@ -1,9 +1,10 @@
-// 40px custom title bar: logo, the tabs (one pane; split panes show their own), + and ⌄,
+// 40px custom title bar: logo, the open document's name centred (opens the switcher), +,
 // an empty drag area, the active tab's save state, and window controls.
 import type { WriteApp } from '../app';
 import { h } from '../lib/dom';
 import { svg, WC } from '../lib/icons';
 import { isMac } from '../lib/platform';
+import { library } from '../lib/library';
 import { store } from '../lib/state';
 import { win } from '../lib/win';
 import { moreMenu, recentMenu } from './menus';
@@ -23,16 +24,42 @@ export function TitleBar(app: WriteApp) {
     html: svg('plus'),
     onclick: () => void app.newTab(),
   });
-  const menuBtn: HTMLButtonElement = h('button', {
-    class: 'tb-btn',
-    type: 'button',
-    'aria-label': 'Open tabs and recent documents',
-    'aria-haspopup': 'menu',
-    'aria-expanded': 'false',
-    title: 'Open tabs and recent documents (Ctrl+R)',
-    html: svg('chevronDown'),
-    onclick: () => void recentMenu(app, menuBtn),
-  });
+  // Centred document title: the open document's name, an unsaved dot and how many
+  // documents are open. Clicking it opens the switcher (open tabs, recent files).
+  const docCrumb = h('span', { class: 'crumb' });
+  const docName = h('span', { class: 'name' });
+  const docCount = h('span', { class: 'count', 'aria-hidden': 'true' });
+  const menuBtn: HTMLButtonElement = h(
+    'button',
+    {
+      class: 'doc-title',
+      type: 'button',
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      onclick: () => void recentMenu(app, menuBtn),
+    },
+    docCrumb,
+    docName,
+    docCount,
+    h('span', { class: 'chev', 'aria-hidden': 'true', html: svg('chevronDown') }),
+  );
+  const renderTitle = () => {
+    const t = app.active;
+    const n = app.tabs.length;
+    docName.textContent = t.title;
+    // Library documents: "Journal › Thu, 10 Dec 2026", "My novel › The storm".
+    const c = library.collectionOf(t.path);
+    docCrumb.textContent = c ? c.title : '';
+    docCrumb.hidden = !c;
+    menuBtn.classList.toggle('dirty', t.dirty && !library.has(t.path));
+    docCount.textContent = n > 1 ? String(n) : '';
+    docCount.hidden = n < 2;
+    const label = `${t.title}${t.dirty ? ', unsaved' : ''}. ${n} open ${n === 1 ? 'document' : 'documents'}. Switch document`;
+    menuBtn.setAttribute('aria-label', label);
+    menuBtn.title = `${t.path ?? t.title} — switch document (Ctrl+R)`;
+  };
+  app.onTabs(renderTitle);
+  library.on(renderTitle);
 
   // ⋮ More: document actions (export, print, history, settings…).
   const moreBtn: HTMLButtonElement = h('button', {
@@ -78,8 +105,7 @@ export function TitleBar(app: WriteApp) {
     isMac ? lights : null,
     h('span', { class: 'logo', 'aria-hidden': 'true', html: svg('pen', 2.25), 'data-tauri-drag-region': true }),
     slot,
-    addBtn,
-    menuBtn,
+    h('div', { class: 'doc-switch' }, menuBtn, addBtn),
     h('span', { class: 'drag', 'data-tauri-drag-region': true }),
     saveState,
     moreBtn,
@@ -93,14 +119,33 @@ export function TitleBar(app: WriteApp) {
   );
 
   // ── Save state & maximize ──
+  // The dot beside the title already says "unsaved", so this label only speaks up while
+  // a save is under way and for a moment after it lands; the rest of the time it is empty.
   let shown = '';
+  let fade = 0;
   const renderState = () => {
     const s = store.get();
-    const state = s.saving ? 'saving' : s.dirty ? 'unsaved' : 'saved';
+    // Library documents save themselves, so they are never "Unsaved", only about to save.
+    const state = s.saving || (s.dirty && library.has(s.path)) ? 'saving' : s.dirty ? 'unsaved' : 'saved';
     if (state !== shown) {
+      const justSaved = state === 'saved' && shown === 'saving';
       shown = state;
-      stateIcon.innerHTML = svg(state === 'saved' ? 'cloudCheck' : state === 'saving' ? 'cloudUpload' : 'cloud');
-      stateText.textContent = state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : 'Unsaved';
+      clearTimeout(fade);
+      saveState.classList.remove('gone');
+      if (state === 'saving') {
+        stateIcon.innerHTML = svg('cloudUpload');
+        stateText.textContent = 'Saving…';
+        saveState.hidden = false;
+      } else if (justSaved) {
+        stateIcon.innerHTML = svg('cloudCheck');
+        stateText.textContent = 'Saved';
+        saveState.hidden = false;
+        fade = window.setTimeout(() => saveState.classList.add('gone'), 1600);
+      } else {
+        // Unsaved shows as the dot; a document opened already saved needs no label.
+        saveState.hidden = true;
+        stateText.textContent = '';
+      }
     }
     const max = s.maximized;
     maxBtn.innerHTML = max ? WC.restore : WC.max;
@@ -108,7 +153,7 @@ export function TitleBar(app: WriteApp) {
     maxBtn.title = max ? 'Restore down' : 'Maximize';
   };
   store.on((_s, c) => {
-    if (c.has('saving') || c.has('dirty') || c.has('maximized')) renderState();
+    if (c.has('saving') || c.has('dirty') || c.has('maximized') || c.has('path')) renderState();
   });
   renderState();
 
@@ -129,5 +174,6 @@ export function TitleBar(app: WriteApp) {
     void syncFull();
   }
 
+  queueMicrotask(renderTitle);
   return { el, slot, openSwitcher: () => void recentMenu(app, menuBtn) };
 }

@@ -4,17 +4,19 @@ import type { Pane, WriteApp } from '../app';
 import { h } from '../lib/dom';
 import { svg } from '../lib/icons';
 import type { Tab } from '../lib/tabs';
+import { docBadge, docKey, docMeta } from '../lib/docmeta';
 
 /** The tab being dragged (shared by both panes' lists). */
 export let dragging: Tab | null = null;
 
 export function TabStrip(app: WriteApp, pane: Pane) {
   const list = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Open documents' });
-  const parts = new Map<number, { node: HTMLElement; name: HTMLElement; close: HTMLElement }>();
+  const parts = new Map<number, { node: HTMLElement; name: HTMLElement; close: HTMLElement; badge: HTMLElement }>();
   const focusTab = (t: Tab) => void app.activate(t).then(() => app.editor.commands.focus());
 
   const tabEl = (t: Tab) => {
     const name = h('span', { class: 'name' });
+    const badge = h('span', { class: 'tab-badge', 'aria-hidden': 'true' });
     const close = h('button', {
       class: 'x',
       type: 'button',
@@ -71,10 +73,11 @@ export function TabStrip(app: WriteApp, pane: Pane) {
           dragging = null;
         },
       },
+      badge,
       name,
       close,
     );
-    return { node, name, close };
+    return { node, name, close, badge };
   };
 
   // Dropping on the empty part of the strip appends the tab to this pane.
@@ -107,6 +110,9 @@ export function TabStrip(app: WriteApp, pane: Pane) {
       p.node.tabIndex = active && focusedPane ? 0 : -1;
       p.node.title = t.path ?? t.title;
       p.name.textContent = t.title;
+      const b = docBadge(docKey(t));
+      p.badge.replaceChildren(...(b ? [b] : []));
+      p.badge.hidden = !b;
       p.node.setAttribute('aria-label', `${t.title}${t.dirty ? ', unsaved' : ''}`);
       p.close.setAttribute('aria-label', `Close ${t.title}`);
       if (list.children[i] !== p.node) list.insertBefore(p.node, list.children[i] ?? null);
@@ -152,5 +158,6 @@ export function TabStrip(app: WriteApp, pane: Pane) {
     { passive: true },
   );
 
+  docMeta.on(render);
   return { el: list, render };
 }

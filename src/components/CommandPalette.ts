@@ -1,7 +1,7 @@
 // Ctrl+/ command palette: every action, filterable, keyboard first.
 import type { WriteApp } from '../app';
 import { h } from '../lib/dom';
-import { isMac } from '../lib/platform';
+import { emptyState } from '../lib/empty';
 import { LOOK_ICON, svg, type IconName } from '../lib/icons';
 import { INSERTABLES } from '../lib/insertables';
 import { canLock, selectionLocked } from '../lib/lock';
@@ -12,6 +12,8 @@ import { store } from '../lib/state';
 import { modal } from './Dialog';
 import { openHistory } from './History';
 import { notes } from '../lib/notes';
+import { library } from '../lib/library';
+import { newCollection, newPageHere } from './Library';
 import { openQuickSwitcher } from './QuickSwitcher';
 import { pomodoro } from './Pomodoro';
 
@@ -25,7 +27,20 @@ interface Cmd {
 function commands(app: WriteApp): Cmd[] {
   const e = () => app.editor.chain().focus();
   const s = store.get();
+  const here = library.collectionOf(s.path);
   return [
+    ...(library.root
+      ? [
+          { label: 'Today’s journal entry', keys: 'Ctrl+J', icon: 'sunrise' as IconName, run: () => void library.openToday(app) },
+          { label: here?.kind === 'book' ? `New chapter in ${here.title}` : here?.kind === 'notebook' ? `New page in ${here.title}` : 'New page', keys: 'Ctrl+Shift+J', icon: 'filePlus' as IconName, run: () => void newPageHere(app) },
+          { label: 'New notebook…', icon: 'notebook' as IconName, run: () => void newCollection(app, 'notebook') },
+          { label: 'New book…', icon: 'book' as IconName, run: () => void newCollection(app, 'book') },
+          { label: 'New journal…', icon: 'calendar' as IconName, run: () => void newCollection(app, 'journal') },
+          ...(here?.kind === 'book' ? [{ label: `Compile “${here.title}” into one document`, icon: 'fileDown' as IconName, run: () => void library.compileBook(app, here) }] : []),
+          { label: 'Show library in folder', icon: 'folderOpen' as IconName, run: () => library.reveal() },
+          ...(library.isHome() ? [] : [{ label: 'Back to library', icon: 'library' as IconName, run: () => void notes.close() }]),
+        ]
+      : []),
     { label: 'New tab', keys: 'Ctrl+T', icon: 'filePlus', run: () => void app.newTab() },
     { label: 'Close tab', keys: 'Ctrl+W', icon: 'x', run: () => void app.closeTab() },
     { label: 'New window', keys: 'Ctrl+Shift+N', icon: 'appWindow', run: () => void app.newWindow() },
@@ -45,11 +60,11 @@ function commands(app: WriteApp): Cmd[] {
     { label: 'Open…', keys: 'Ctrl+O', icon: 'folderOpen', run: () => void app.open() },
     { label: 'Quick open…', keys: 'Ctrl+P', icon: 'search', run: () => openQuickSwitcher(app) },
     { label: 'Open tabs and recent…', keys: 'Ctrl+R', icon: 'history', run: () => app.hooks.openSwitcher() },
-    { label: notes.folder ? 'Open another folder…' : 'Open folder…', keys: 'Ctrl+Shift+O', icon: 'folderOpen', run: () => void app.openFolder() },
+    { label: notes.folder && !library.isHome() ? 'Open another folder…' : 'Open folder…', keys: 'Ctrl+Shift+O', icon: 'folderOpen', run: () => void app.openFolder() },
     ...(notes.folder
       ? [
           { label: s.sidebar ? 'Hide sidebar' : 'Show sidebar', keys: 'Ctrl+Shift+E', icon: 'panelLeft' as IconName, run: () => app.toggleSidebar() },
-          { label: 'Close folder', icon: 'x' as IconName, run: () => void notes.close() },
+          ...(library.root ? [] : [{ label: 'Close folder', icon: 'x' as IconName, run: () => void notes.close() }]),
         ]
       : []),
     ...(s.path
@@ -74,6 +89,8 @@ function commands(app: WriteApp): Cmd[] {
     { label: 'Heading 1', keys: 'Ctrl+Alt+1', icon: 'heading', run: () => app.setBlock('h1') },
     { label: 'Heading 2', keys: 'Ctrl+Alt+2', icon: 'heading', run: () => app.setBlock('h2') },
     { label: 'Heading 3', keys: 'Ctrl+Alt+3', icon: 'heading', run: () => app.setBlock('h3') },
+    { label: 'Undo', keys: 'Ctrl+Z', icon: 'undo', run: () => e().undo().run() },
+    { label: 'Redo', keys: 'Ctrl+Y', icon: 'redo', run: () => e().redo().run() },
     { label: 'Bold', keys: 'Ctrl+B', icon: 'bold', run: () => e().toggleBold().run() },
     { label: 'Italic', keys: 'Ctrl+I', icon: 'italic', run: () => e().toggleItalic().run() },
     { label: 'Underline', keys: 'Ctrl+U', icon: 'underline', run: () => e().toggleUnderline().run() },
@@ -140,6 +157,7 @@ function commands(app: WriteApp): Cmd[] {
     { label: s.readability ? 'Hide reading level' : 'Show reading level', icon: 'gauge', run: () => app.setExtra('readability', !s.readability) },
     { label: s.snippetsOn ? 'Turn off text expander' : 'Turn on text expander', icon: 'zap', run: () => app.setExtra('snippetsOn', !s.snippetsOn) },
     { label: 'Edit snippets…', icon: 'zap', run: () => openSnippets(app) },
+    { label: 'Edit custom tags…', icon: 'zap', run: () => openSnippets(app, 'tags') },
     { label: s.pomodoro ? 'Hide focus timer (Pomodoro)' : 'Show focus timer (Pomodoro)', icon: 'timer', run: () => app.setExtra('pomodoro', !s.pomodoro) },
     ...(s.pomodoro && pomodoro
       ? [
@@ -149,7 +167,33 @@ function commands(app: WriteApp): Cmd[] {
         ]
       : []),
     { label: 'Settings', keys: 'Ctrl+,', icon: 'settings', run: () => app.hooks.openSettings() },
+    { label: 'Help: features and shortcuts', keys: 'F1', icon: 'help', run: () => app.hooks.openHelp() },
   ];
+}
+
+// ── What the palette opens on ──────────────────────────────────────────────
+// With nothing typed it shows the commands you used last and a few everyday ones,
+// not all ~170; typing searches everything.
+const RECENT_KEY = 'write.palette.recent';
+const RECENT_MAX = 5;
+/** Everyday commands, by exact label (both sides of a flipping label are listed: only one exists at a time). */
+const SUGGESTED = ['Quick open…', 'Find and replace', 'Insert table', 'Focus mode', 'Exit focus mode', 'Toggle source view', 'Settings', 'Help: features and shortcuts'];
+
+function recentLabels(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function remember(label: string) {
+  try {
+    const next = [label, ...recentLabels().filter((l) => l !== label)].slice(0, RECENT_MAX);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 function matches(label: string, q: string) {
@@ -164,7 +208,21 @@ function matches(label: string, q: string) {
 
 export function openPalette(app: WriteApp) {
   const all = commands(app);
-  let shown = all;
+  const byLabel = new Map(all.map((c) => [c.label, c]));
+  const recent = recentLabels()
+    .map((l) => byLabel.get(l))
+    .filter((c): c is Cmd => !!c);
+  const suggested = SUGGESTED.map((p) => all.find((c) => c.label === p && !recent.includes(c))).filter(
+    (c, i, arr): c is Cmd => !!c && arr.indexOf(c) === i,
+  );
+  /** The opening view: recent, then suggested, each under a heading (index of first item → heading). */
+  const start = () => {
+    const heads = new Map<number, string>();
+    if (recent.length) heads.set(0, 'Recent');
+    if (suggested.length) heads.set(recent.length, 'Suggested');
+    return { list: [...recent, ...suggested], heads };
+  };
+  let { list: shown, heads } = start();
   let index = 0;
   let chosen: Cmd | null = null;
 
@@ -185,10 +243,12 @@ export function openPalette(app: WriteApp) {
       const render = () => {
         list.replaceChildren();
         if (!shown.length) {
-          list.append(h('li', { class: 'none', role: 'option', 'aria-disabled': 'true' }, 'No matching commands'));
+          list.append(h('li', { class: 'none', role: 'option', 'aria-disabled': 'true' }, emptyState('commands', 'No matching commands')));
           return;
         }
         shown.forEach((c, i) => {
+          const head = heads.get(i);
+          if (head) list.append(h('li', { class: 'phead', role: 'presentation' }, head));
           const li = h(
             'li',
             {
@@ -208,22 +268,30 @@ export function openPalette(app: WriteApp) {
             },
             c.icon ? h('span', { html: svg(c.icon), style: 'display:flex' }) : null,
             h('span', { class: 'lbl' }, c.label),
-            // Windows: one chip per key (Ctrl + Shift + N). macOS: one chip, Apple style (⇧⌘N).
-            c.keys ? h('span', { class: 'keys' }, (isMac ? [c.keys] : c.keys.split('+')).map((k) => h('kbd', {}, k))) : null,
+            // Plain text, as in the menus (⇧⌘N on macOS, Ctrl+Shift+N elsewhere).
+            c.keys ? h('span', { class: 'kb' }, c.keys) : null,
           );
           list.append(li);
         });
         sync();
       };
       const sync = () => {
-        [...list.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === index)));
+        const items = [...list.querySelectorAll<HTMLElement>('li[role=option]')];
+        items.forEach((li, i) => li.setAttribute('aria-selected', String(i === index)));
         input.setAttribute('aria-activedescendant', `cmd-${index}`);
-        (list.children[index] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' });
+        const cur = items[index];
+        // Keep the heading above the first item in view too.
+        if (index === 0) list.scrollTop = 0;
+        else cur?.scrollIntoView({ block: 'nearest' });
       };
 
       input.addEventListener('input', () => {
         const q = input.value.trim().toLowerCase();
-        shown = all.filter((c) => matches(c.label, q));
+        if (q) {
+          shown = all.filter((c) => matches(c.label, q));
+          heads = new Map();
+        } else ({ list: shown, heads } = start());
+        foot.hidden = !!q;
         index = 0;
         render();
       });
@@ -238,13 +306,19 @@ export function openPalette(app: WriteApp) {
         sync();
       });
 
+      const foot = h('div', { class: 'palette-foot' }, `Type to search all ${all.length} commands`);
+      // Nothing used yet and no suggestions found: start on the full list.
+      if (!shown.length) shown = all;
       render();
-      return h('div', { class: 'palette' }, input, list);
+      return h('div', { class: 'palette' }, input, list, foot);
     },
     {
       label: 'All commands',
       onClose: () => {
-        if (chosen) setTimeout(() => chosen!.run());
+        if (chosen) {
+          remember(chosen.label);
+          setTimeout(() => chosen!.run());
+        }
         else app.editor.commands.focus();
       },
     },
